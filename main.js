@@ -472,6 +472,287 @@ app.on('second-instance', () => {
   }
 });
 
+
+/* ================= GITHUB AUTO-UPDATER (.BAT ÖNCSERÉLŐ) ================= */
+const GITHUB_API = 'https://api.github.com';
+const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+
+function loadUpdateConfig() {
+  const fallback = { owner: 'dopontmy', repo: 'velt', token: '' };
+  try {
+    const cfgPath = path.join(__dirname, 'update-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const raw = fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, '');
+      const parsed = JSON.parse(raw);
+      return {
+        owner: parsed.owner || fallback.owner,
+        repo: parsed.repo || fallback.repo,
+        token: parsed.token || ''
+      };
+    }
+  } catch {}
+  return fallback;
+}
+
+function cleanupOldUpdateFiles() {
+  if (!app.isPackaged) return;
+  const targetExe = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
+  const targetDir = path.dirname(targetExe);
+  const baseName = path.basename(targetExe);
+  const leftovers = [
+    path.join(targetDir, `${baseName}.old`),
+    path.join(targetDir, 'velt-updater.bat')
+  ];
+  setTimeout(() => {
+    for (const filePath of leftovers) {
+      try {
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      } catch {}
+    }
+  }, 3000);
+}
+
+const UPDATE_CONFIG = loadUpdateConfig();
+let requiredUpdateInfo = null;
+let isDownloadingUpdate = false;
+
+function compareVersions(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const na = pa[i] || 0;
+    const nb = pb[i] || 0;
+    if (na > nb) return 1;
+    if (na < nb) return -1;
+  }
+  return 0;
+}
+
+function getGithubHeaders(accept = 'application/vnd.github+json') {
+  const headers = {
+    Accept: accept,
+    'User-Agent': 'Velt-Updater/1.3',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  if (UPDATE_CONFIG.token) {
+    headers.Authorization = `Bearer ${UPDATE_CONFIG.token}`;
+  }
+  return headers;
+}
+
+async function checkForUpdates(isManual = false) {
+  const currentVersion = app.getVersion();
+  if (!UPDATE_CONFIG.owner || !UPDATE_CONFIG.repo) {
+    return { ok: false, currentVersion, error: 'Missing update configuration.' };
+  }
+
+  try {
+    const res = await fetch(
+      `${GITHUB_API}/repos/${UPDATE_CONFIG.owner}/${UPDATE_CONFIG.repo}/releases/latest`,
+      { headers: getGithubHeaders() }
+    );
+
+    if (res.status === 404) {
+      return {
+        ok: false,
+        currentVersion,
+        error: UPDATE_CONFIG.token
+          ? 'No published GitHub Release found yet.'
+          : 'No Release found (or UPDATE_TOKEN missing for private repo).'
+      };
+    }
+    if (!res.ok) {
+      return { ok: false, currentVersion, error: `GitHub API error (HTTP ${res.status})` };
+    }
+
+    const release = await res.json();
+    const latestVersion = String(release.tag_name || '').replace(/^v/i, '').trim();
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const exeAsset = assets.find((a) => String(a.name || '').toLowerCase().endsWith('.exe'));
+
+    if (!latestVersion || !exeAsset) {
+      return { ok: true, updateAvailable: false, currentVersion };
+    }
+
+    if (compareVersions(latestVersion, currentVersion) > 0) {
+      requiredUpdateInfo = {
+        currentVersion,
+        latestVersion,
+        tagName: release.tag_name,
+        title: release.name || `Velt v${latestVersion}`,
+        notes: (release.body || '').trim(),
+        assetUrl: exeAsset.url,
+        assetName: exeAsset.name,
+        assetSize: exeAsset.size || 0
+      };
+      sendToUI('update-required', requiredUpdateInfo);
+      return { ok: true, updateAvailable: true, info: requiredUpdateInfo };
+    }
+
+    return { ok: true, updateAvailable: false, currentVersion, latestVersion, isManual };
+  } catch (err) {
+    return { ok: false, currentVersion, error: err.message || 'Network error while checking updates.' };
+  }
+}
+
+async function downloadAndInstallUpdate() {
+  if (!requiredUpdateInfo) return { ok: false, error: 'No pending update.' };
+  if (isDownloadingUpdate) return { ok: false, error: 'Update download already in progress.' };
+  if (!app.isPackaged) return { ok: false, error: 'Self-update is only available in packaged .exe builds.' };
+
+  const targetExe = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
+  const targetDir = path.dirname(targetExe);
+  const baseName = path.basename(targetExe);
+  const newExePath = path.join(targetDir, `${baseName}.new`);
+  const batPath = path.join(targetDir, 'velt-updater.bat');
+
+  isDownloadingUpdate = true;
+  sendToUI('update-progress', {
+    stage: 'connecting',
+    percent: 0,
+    downloaded: 0,
+    total: requiredUpdateInfo.assetSize || 0
+  });
+
+  try {
+    const apiRes = await fetch(requiredUpdateInfo.assetUrl, {
+      headers: getGithubHeaders('application/octet-stream'),
+      redirect: 'manual'
+    });
+
+    let downloadRes = apiRes;
+    if ([301, 302, 303, 307, 308].includes(apiRes.status)) {
+      const redirectUrl = apiRes.headers.get('location');
+      if (!redirectUrl) throw new Error('Missing redirect location from GitHub.');
+      downloadRes = await fetch(redirectUrl);
+    }
+
+    if (!downloadRes.ok || !downloadRes.body) {
+      throw new Error(`Download failed (HTTP ${downloadRes.status})`);
+    }
+
+    const totalBytes = Number(downloadRes.headers.get('content-length')) || requiredUpdateInfo.assetSize || 0;
+    const reader = downloadRes.body.getReader();
+    const writeStream = fs.createWriteStream(newExePath);
+
+    let downloadedBytes = 0;
+    let lastEmit = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!writeStream.write(value)) {
+        await new Promise((resolve) => writeStream.once('drain', resolve));
+      }
+      downloadedBytes += value.byteLength;
+      const now = Date.now();
+      if (now - lastEmit > 120 || downloadedBytes === totalBytes) {
+        lastEmit = now;
+        const percent = totalBytes > 0 ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100)) : 0;
+        sendToUI('update-progress', {
+          stage: 'downloading',
+          percent,
+          downloaded: downloadedBytes,
+          total: totalBytes
+        });
+      }
+    }
+
+    await new Promise((resolve, reject) => {
+      writeStream.end();
+      writeStream.on('finish', resolve);
+      writeStream.on('error', reject);
+    });
+
+    const stat = fs.statSync(newExePath);
+    const fd = fs.openSync(newExePath, 'r');
+    const headerBuf = Buffer.alloc(2);
+    fs.readSync(fd, headerBuf, 0, 2, 0);
+    fs.closeSync(fd);
+
+    if (stat.size < 5 * 1024 * 1024 || headerBuf.toString('ascii') !== 'MZ') {
+      fs.unlinkSync(newExePath);
+      throw new Error('Downloaded file is corrupted or not a valid Windows .exe.');
+    }
+
+    sendToUI('update-progress', {
+      stage: 'installing',
+      percent: 100,
+      downloaded: stat.size,
+      total: stat.size
+    });
+
+    if (activeChild) cancelActiveAction();
+
+    const escBat = (s) => String(s).replace(/%/g, '%%');
+    const batContent = [
+      '@echo off',
+      'chcp 65001 >nul',
+      `set "TARGET=${escBat(baseName)}"`,
+      `set "NEWFILE=${escBat(baseName)}.new"`,
+      `set "OLDFILE=${escBat(baseName)}.old"`,
+      'set "LOGFILE=velt-update.log"',
+      'ping -n 3 127.0.0.1 >nul',
+      'set /a COUNT=0',
+      ':LOOP',
+      'set /a COUNT+=1',
+      'if exist "%TARGET%" (',
+      '  if exist "%OLDFILE%" del /f /q "%OLDFILE%" >nul 2>&1',
+      '  move /y "%TARGET%" "%OLDFILE%" >nul 2>&1',
+      ')',
+      'if not exist "%TARGET%" (',
+      '  if exist "%NEWFILE%" move /y "%NEWFILE%" "%TARGET%" >nul 2>&1',
+      ')',
+      'if exist "%TARGET%" if not exist "%NEWFILE%" goto DONE',
+      'if %COUNT% GEQ 30 goto FAIL',
+      'ping -n 2 127.0.0.1 >nul',
+      'goto LOOP',
+      ':DONE',
+      'start "" "%~dp0%TARGET%"',
+      'ping -n 4 127.0.0.1 >nul',
+      'if exist "%OLDFILE%" del /f /q "%OLDFILE%" >nul 2>&1',
+      'if exist "%LOGFILE%" del /f /q "%LOGFILE%" >nul 2>&1',
+      '(goto) 2>nul & del "%~f0"',
+      ':FAIL',
+      'echo Failed to replace executable after 30 attempts (%date% %time%) > "%LOGFILE%"',
+      'if not exist "%TARGET%" if exist "%OLDFILE%" move /y "%OLDFILE%" "%TARGET%" >nul 2>&1',
+      '(goto) 2>nul & del "%~f0"'
+    ].join('\r\n');
+
+    fs.writeFileSync(batPath, batContent, 'utf8');
+
+    const cmdExe = process.env.ComSpec || 'cmd.exe';
+    const child = spawn(
+      cmdExe,
+      ['/d', '/c', 'velt-updater.bat'],
+      {
+        cwd: targetDir,
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true
+      }
+    );
+    child.unref();
+
+    setTimeout(() => {
+      app.exit(0);
+    }, 350);
+
+    return { ok: true };
+  } catch (err) {
+    isDownloadingUpdate = false;
+    try {
+      if (fs.existsSync(newExePath)) fs.unlinkSync(newExePath);
+    } catch {}
+    sendToUI('update-error', err.message || 'Unknown error during update.');
+    return { ok: false, error: err.message || 'Unknown error during update.' };
+  }
+}
+
+ipcMain.handle('app-check-update', () => checkForUpdates(true));
+ipcMain.handle('app-install-update', () => downloadAndInstallUpdate());
+
 /* ================= IPC ================= */
 ipcMain.on('win-minimize', () => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
@@ -521,7 +802,14 @@ ipcMain.handle('open-external', (_, url) => {
 });
 
 app.whenReady().then(() => {
+  cleanupOldUpdateFiles();
   createWindow();
+
+  setTimeout(() => checkForUpdates(false), 1500);
+  setInterval(() => {
+    if (!requiredUpdateInfo) checkForUpdates(false);
+  }, UPDATE_CHECK_INTERVAL_MS);
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

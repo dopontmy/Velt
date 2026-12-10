@@ -517,6 +517,154 @@
     .app-desc { font-size: 11px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .app-btns { display: flex; gap: 6px; flex-shrink: 0; }
 
+
+    /* CLICKABLE VERSION BUTTON */
+    .tb-ver-btn {
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      color: var(--text-2);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+      transition: border-color 0.12s, color 0.12s;
+    }
+    .tb-ver-btn:hover { border-color: var(--border-strong); color: var(--text); }
+
+    /* QUESTION-MARK HELP ICON & SMART FLOATING POPOVER */
+    .title-with-help {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .help-q {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text-3);
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: help;
+      flex-shrink: 0;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+
+    .help-q:hover,
+    .help-q.active {
+      border-color: var(--text-2);
+      color: var(--text);
+      background: var(--surface-hover);
+    }
+
+    #help-popover {
+      position: fixed;
+      z-index: 9998;
+      max-width: 280px;
+      background: #1b2029;
+      border: 1px solid #384050;
+      border-radius: 7px;
+      padding: 9px 11px;
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    #help-popover.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* AUTO-UPDATE OVERLAY (CLEAN GRAPHITE STYLE) */
+    #update-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: rgba(11, 13, 16, 0.94);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    #update-overlay.active { display: flex; }
+
+    .update-box {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .update-box img { width: 48px; height: 48px; border-radius: 10px; }
+    .update-box h2 { font-size: 17px; font-weight: 700; color: var(--text); }
+    .update-box p { font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
+
+    .upd-ver-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+
+    .upd-notes {
+      width: 100%;
+      max-height: 120px;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 11px;
+      text-align: left;
+      font-size: 12px;
+      color: var(--text-2);
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+
+    .upd-prog-wrap { width: 100%; display: none; flex-direction: column; gap: 6px; }
+    .upd-prog-bar { width: 100%; height: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .upd-prog-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.15s ease; }
+    .upd-prog-text { font-size: 11.5px; color: var(--text-2); font-family: Consolas, monospace; }
+
+    .upd-err {
+      display: none;
+      width: 100%;
+      font-size: 12px;
+      color: #ff8a84;
+      background: rgba(248, 81, 73, 0.12);
+      border: 1px solid rgba(248, 81, 73, 0.35);
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+
     /* BOTTOM CONSOLE */
     .console-bar {
       height: 185px;
@@ -583,7 +731,7 @@
     <div class="tb-left">
       <img src="assets/icon.png" alt="Velt" />
       <span class="tb-title">Velt</span>
-      <span class="tb-ver" id="app-ver">v1.2.0</span>
+      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v1.3.0</button>
     </div>
     <div class="tb-right">
       <button class="win-btn" id="btn-min" title="Minimize">
@@ -665,7 +813,7 @@
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title" data-i18n="sp_upd_title">Update Spicetify</div>
+                <div class="panel-title title-with-help"><span data-i18n="sp_upd_title">Update Spicetify</span><span class="help-q" data-help="help_sp_upd">?</span></div>
                 <div class="panel-desc" data-i18n="sp_upd_desc">Runs the official update command in PowerShell with live output.</div>
                 <span class="cmd-inline">spicetify.exe update</span>
               </div>
@@ -680,7 +828,7 @@
           <div class="action-grid">
             <button class="action-tile" data-action="spicetify_backup_apply" type="button">
               <div>
-                <div class="tile-title" data-i18n="act_backup_title">Backup &amp; Apply</div>
+                <div class="tile-title title-with-help"><span data-i18n="act_backup_title">Backup &amp; Apply</span><span class="help-q" data-help="help_sp_backup">?</span></div>
                 <div class="tile-sub">spicetify.exe backup apply</div>
               </div>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -688,7 +836,7 @@
 
             <button class="action-tile" data-action="spicetify_upgrade" type="button">
               <div>
-                <div class="tile-title" data-i18n="act_upgrade_title">Upgrade CLI</div>
+                <div class="tile-title title-with-help"><span data-i18n="act_upgrade_title">Upgrade CLI</span><span class="help-q" data-help="help_sp_upgrade">?</span></div>
                 <div class="tile-sub">spicetify.exe upgrade</div>
               </div>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -696,7 +844,7 @@
 
             <button class="action-tile" data-action="spicetify_restore" type="button">
               <div>
-                <div class="tile-title" data-i18n="act_restore_title">Restore Original</div>
+                <div class="tile-title title-with-help"><span data-i18n="act_restore_title">Restore Original</span><span class="help-q" data-help="help_sp_restore">?</span></div>
                 <div class="tile-sub">spicetify.exe restore</div>
               </div>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -704,7 +852,7 @@
 
             <button class="action-tile" id="btn-open-spotify" type="button">
               <div>
-                <div class="tile-title" data-i18n="act_spotify_title">Launch Spotify</div>
+                <div class="tile-title title-with-help"><span data-i18n="act_spotify_title">Launch Spotify</span><span class="help-q" data-help="help_sp_launch">?</span></div>
                 <div class="tile-sub">spotify:</div>
               </div>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -715,7 +863,7 @@
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title" data-i18n="inst_title">Install Spicetify (Official PowerShell Method)</div>
+                <div class="panel-title title-with-help"><span data-i18n="inst_title">Install Spicetify (Official PowerShell Method)</span><span class="help-q" data-help="help_sp_install">?</span></div>
                 <div class="panel-desc" data-i18n="inst_desc">Download and install Spicetify CLI or Marketplace directly using the official spicetify.app script.</div>
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -765,7 +913,7 @@
             <div class="action-grid">
               <button class="action-tile" data-action="gaming_ultimate_power" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_power_title">Enable Ultimate Power Plan</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_power_title">Enable Ultimate Power Plan</span><span class="help-q" data-help="help_power">?</span></div>
                   <div class="tile-sub" data-i18n="act_power_sub">Unlocks &amp; activates max performance</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -773,7 +921,7 @@
 
               <button class="action-tile" data-action="gaming_disable_sticky_keys" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_sticky_title">Disable Sticky Keys Hotkey</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_sticky_title">Disable Sticky Keys Hotkey</span><span class="help-q" data-help="help_sticky">?</span></div>
                   <div class="tile-sub" data-i18n="act_sticky_sub">Stops the 5x Shift popup in games</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -781,7 +929,7 @@
 
               <button class="action-tile" data-action="gaming_install_vencord" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_vencord_title">Install Vencord</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_vencord_title">Install Vencord</span><span class="help-q" data-help="help_vencord">?</span></div>
                   <div class="tile-sub">VencordInstallerCli.exe -install</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -794,7 +942,7 @@
             <div class="action-grid">
               <button class="action-tile" data-action="privacy_disable_ads" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_ads_title">Disable Windows Ads</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_ads_title">Disable Windows Ads</span><span class="help-q" data-help="help_ads">?</span></div>
                   <div class="tile-sub" data-i18n="act_ads_sub">Removes Start &amp; lockscreen suggestions</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -802,7 +950,7 @@
 
               <button class="action-tile" data-action="privacy_disable_telemetry" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_tele_title">Disable Telemetry</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_tele_title">Disable Telemetry</span><span class="help-q" data-help="help_tele">?</span></div>
                   <div class="tile-sub" data-i18n="act_tele_sub">Reduces diagnostic data collection</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -824,7 +972,7 @@
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title" data-i18n="apps_lib_title">Essential App Library</div>
+                <div class="panel-title title-with-help"><span data-i18n="apps_lib_title">Essential App Library</span><span class="help-q" data-help="help_apps_lib">?</span></div>
                 <div class="panel-desc" data-i18n="apps_lib_desc">One-click install or uninstall using Windows Package Manager (winget).</div>
               </div>
             </div>
@@ -834,7 +982,7 @@
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title" data-i18n="bloat_title">Remove Windows Bloatware</div>
+                <div class="panel-title title-with-help"><span data-i18n="bloat_title">Remove Windows Bloatware</span><span class="help-q" data-help="help_bloat">?</span></div>
                 <div class="panel-desc" data-i18n="bloat_desc">Safely removes common preinstalled Windows Store apps for the current user.</div>
               </div>
             </div>
@@ -903,7 +1051,7 @@
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title" data-i18n="temp_title">Windows Temp Folders</div>
+                <div class="panel-title title-with-help"><span data-i18n="temp_title">Windows Temp Folders</span><span class="help-q" data-help="help_temp">?</span></div>
                 <div class="panel-desc" data-i18n="temp_desc">Safely deletes unused files from %TEMP% and C:\Windows\Temp. Active files in use are automatically skipped.</div>
               </div>
               <div style="display:flex; gap:8px;">
@@ -927,7 +1075,7 @@
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title" data-i18n="prefetch_title">Windows Prefetch Folder</div>
+                <div class="panel-title title-with-help"><span data-i18n="prefetch_title">Windows Prefetch Folder</span><span class="help-q" data-help="help_prefetch">?</span></div>
                 <div class="panel-desc" data-i18n="prefetch_desc">Clears cached app launch data from C:\Windows\Prefetch (requires Administrator privileges).</div>
               </div>
               <div style="display:flex; gap:8px;">
@@ -953,7 +1101,7 @@
             <div class="action-grid">
               <button class="action-tile" data-action="sys_empty_bin" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_bin_title">Empty Recycle Bin</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_bin_title">Empty Recycle Bin</span><span class="help-q" data-help="help_bin">?</span></div>
                   <div class="tile-sub">Clear-RecycleBin -Force</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -961,7 +1109,7 @@
 
               <button class="action-tile" data-action="sys_flush_dns" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_dns_title">Flush DNS Cache</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_dns_title">Flush DNS Cache</span><span class="help-q" data-help="help_dns">?</span></div>
                   <div class="tile-sub">ipconfig /flushdns</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -969,7 +1117,7 @@
 
               <button class="action-tile" data-action="sys_restart_explorer" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_exp_title">Restart Explorer</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_exp_title">Restart Explorer</span><span class="help-q" data-help="help_explorer">?</span></div>
                   <div class="tile-sub">explorer.exe</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -977,7 +1125,7 @@
 
               <button class="action-tile" id="btn-dl-spotify" type="button">
                 <div>
-                  <div class="tile-title" data-i18n="act_dlspot_title">Download Spotify (Classic)</div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_dlspot_title">Download Spotify (Classic)</span><span class="help-q" data-help="help_dlspot">?</span></div>
                   <div class="tile-sub">spotify.com/download</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -985,7 +1133,7 @@
 
               <button class="action-tile" id="btn-reboot-uefi" type="button">
                 <div>
-                  <div class="tile-title" id="uefi-title" data-i18n="act_uefi_title">Reboot to UEFI / BIOS</div>
+                  <div class="tile-title title-with-help"><span id="uefi-title" data-i18n="act_uefi_title">Reboot to UEFI / BIOS</span><span class="help-q" data-help="help_uefi">?</span></div>
                   <div class="tile-sub">shutdown /r /fw /t 3</div>
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
@@ -1009,6 +1157,30 @@
         </div>
         <div class="console-body" id="console-body"></div>
       </section>
+    </div>
+  </div>
+
+  <!-- Floating Help Tooltip -->
+  <div id="help-popover" role="tooltip"></div>
+
+  <!-- Forced GitHub Auto-Update Overlay -->
+  <div id="update-overlay">
+    <div class="update-box">
+      <img src="assets/icon.png" alt="Velt" />
+      <h2 data-i18n="upd_title">Update Available</h2>
+      <p data-i18n="upd_desc">A newer version of Velt is ready. Click below to download, replace the executable, and restart automatically.</p>
+      <div class="upd-ver-row">
+        <span style="color:var(--text-3);" id="upd-old-ver">v1.3.0</span>
+        <span style="color:var(--text-2);">-&gt;</span>
+        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">v1.3.1</span>
+      </div>
+      <div class="upd-notes" id="upd-notes" style="display:none;"></div>
+      <div class="upd-prog-wrap" id="upd-prog-wrap">
+        <div class="upd-prog-bar"><div class="upd-prog-fill" id="upd-prog-fill"></div></div>
+        <div class="upd-prog-text" id="upd-prog-text">Connecting...</div>
+      </div>
+      <div class="upd-err" id="upd-err"></div>
+      <button type="button" class="btn btn-primary" id="btn-install-update" style="width:100%; padding:10px;" data-i18n="upd_btn">Download &amp; Install Update</button>
     </div>
   </div>
 
@@ -1099,7 +1271,36 @@
         prefetch_desc: 'Clears cached app launch data from C:\Windows\Prefetch (requires Administrator privileges).',
         btn_clean_prefetch: 'Clean Prefetch',
         stat_prefetch_size: 'Prefetch Size',
-        admin_required: 'Admin required'
+        admin_required: 'Admin required',
+        upd_title: 'Update Available',
+        upd_desc: 'A newer version of Velt is ready. Click below to download, replace the executable, and restart automatically.',
+        upd_btn: 'Download & Install Update',
+        upd_retry: 'Retry Update',
+        upd_installing_btn: 'Updating...',
+        upd_checking: 'Checking...',
+        upd_latest: 'Up to date',
+        upd_connecting: 'Connecting to GitHub...',
+        upd_installing: 'Replacing executable and restarting...',
+        help_sp_upd: 'Updates Spicetify themes and extensions and refreshes your patched Spotify client after Spotify updates.',
+        help_sp_backup: 'Creates a fresh backup of your current Spotify files and reapplies Spicetify. Use this if Spotify looks unpatched after a major update.',
+        help_sp_upgrade: 'Upgrades the Spicetify command-line tool itself to the newest release.',
+        help_sp_restore: 'Removes all Spicetify modifications and restores Spotify back to its original factory state.',
+        help_sp_launch: 'Opens the installed Spotify desktop app directly.',
+        help_sp_install: 'Runs the official spicetify.app PowerShell installer. Only works with the standard Spotify installer (not the Microsoft Store app).',
+        help_power: 'Unlocks and activates Windows Ultimate Performance power plan to minimize CPU throttling and micro-stutters while gaming.',
+        help_sticky: 'Disables the 5x Shift Sticky Keys, Toggle Keys, and Filter Keys popup shortcuts so they never interrupt your games.',
+        help_vencord: 'Downloads and runs the official Vencord CLI installer to patch your desktop Discord client with plugins and themes.',
+        help_ads: 'Turns off Windows Start menu app suggestions, lockscreen tips, and personalized advertising ID tracking.',
+        help_tele: 'Disables user-level tailored experiences and diagnostic typing collection. Run Velt as Administrator to also set the system-wide policy.',
+        help_apps_lib: 'Installs or uninstalls trusted apps cleanly via Windows built-in winget package manager without manual browser downloads.',
+        help_bloat: 'Removes preinstalled Microsoft Store bloat apps for your user account without touching core Windows system components.',
+        help_temp: 'Deletes leftover temporary files from %TEMP% and C:\Windows\Temp to free up disk space. Files currently in use are safely skipped.',
+        help_prefetch: 'Clears Windows Prefetch cache files in C:\Windows\Prefetch. Requires running Velt as Administrator; Windows will rebuild active entries automatically.',
+        help_bin: 'Permanently empties all items currently sitting in the Windows Recycle Bin.',
+        help_dns: 'Clears the local Windows DNS resolver cache. Useful if websites fail to load or after changing network/DNS settings.',
+        help_explorer: 'Quickly restarts explorer.exe to fix frozen taskbar, stuck icons, or missing desktop elements without rebooting your PC.',
+        help_dlspot: 'Opens the official Spotify download page so you can get the classic desktop version required by Spicetify.',
+        help_uefi: 'Restarts your PC directly into the motherboard UEFI / BIOS setup menu. Requires two clicks to prevent accidental restarts.'
       },
       hu: {
         nav_tools: 'Eszközök',
@@ -1185,7 +1386,36 @@
         prefetch_desc: 'Törli a gyorsítótárazott indítási fájlokat a C:\Windows\Prefetch mappából (Rendszergazdai jog szükséges).',
         btn_clean_prefetch: 'Prefetch törlése',
         stat_prefetch_size: 'Prefetch mérete',
-        admin_required: 'Admin jog kell'
+        admin_required: 'Admin jog kell',
+        upd_title: 'Frissítés érhető el',
+        upd_desc: 'Megjelent a Velt újabb verziója. Kattints az alábbi gombra a letöltéshez — az app magától kicseréli az .exe-t és újraindul.',
+        upd_btn: 'Frissítés letöltése és telepítése',
+        upd_retry: 'Frissítés újrapróbálása',
+        upd_installing_btn: 'Frissítés folyamatban...',
+        upd_checking: 'Ellenőrzés...',
+        upd_latest: 'Naprakész',
+        upd_connecting: 'Kapcsolódás a GitHub szerverhez...',
+        upd_installing: 'Csere és újraindítás folyamatban...',
+        help_sp_upd: 'Frissíti a Spicetify témákat/bővítményeket és újratölti a patchelt Spotify felületet egy Spotify frissítés után.',
+        help_sp_backup: 'Új biztonsági mentést készít a jelenlegi Spotify fájlokról és újra alkalmazza a Spicetify-t. Akkor használd, ha nagyobb Spotify frissítés után eltűnt a téma.',
+        help_sp_upgrade: 'Magát a Spicetify parancssori programot (CLI) frissíti a legújabb kiadásra.',
+        help_sp_restore: 'Eltávolítja a Spicetify módosításokat és visszaállítja a Spotify-t a gyári állapotára.',
+        help_sp_launch: 'Közvetlenül elindítja a gépre telepített Spotify alkalmazást.',
+        help_sp_install: 'Lefuttatja a hivatalos spicetify.app PowerShell telepítőt. Csak a spotify.com-ról letöltött sima verzióval működik (Microsoft Store-ossal nem).',
+        help_power: 'Feloldja és aktiválja a Windows rejtett Ultimate Performance energiagazdálkodási sémáját a játék közbeni akadások csökkentésére.',
+        help_sticky: 'Kikapcsolja az 5x Shift beragadó billentyűk (Sticky/Toggle/Filter Keys) felugró ablakát, hogy játék közben ne dobjon ki az asztalra.',
+        help_vencord: 'Letölti és lefuttatja a hivatalos Vencord CLI telepítőt, amivel pluginokat és témákat adhatsz a Discordhoz.',
+        help_ads: 'Kikapcsolja a Windows Start menüs alkalmazásajánlókat, a zárolási képernyős tippeket és a reklámazonosítót.',
+        help_tele: 'Korlátozza a Windows diagnosztikai adatgyűjtését és tippjeit. Rendszergazdaként futtatva a rendszerszintű házirendet is beállítja.',
+        help_apps_lib: 'A Windows beépített winget csomagkezelőjével telepíti vagy törli a kiválasztott programokat böngészős letöltögetés nélkül.',
+        help_bloat: 'Eltávolítja a felesleges gyári Microsoft Store alkalmazásokat a fiókodból anélkül, hogy fontos Windows rendszerelemeket bántana.',
+        help_temp: 'Törli a felgyülemlett ideiglenes fájlokat a %TEMP% és C:\Windows\Temp mappákból. A használatban lévő fájlokat biztonságosan kihagyja.',
+        help_prefetch: 'Üríti a C:\Windows\Prefetch mappát. Rendszergazdai futtatást igényel; a Windows később magától újraépíti a használt gyorsítótárat.',
+        help_bin: 'Véglegesen kiüríti a Windows Lomtár teljes tartalmát.',
+        help_dns: 'Kiüríti a Windows helyi DNS gyorsítótárát. Hasznos, ha weboldalak nem töltenek be vagy DNS-t váltottál.',
+        help_explorer: 'Gyorsan újraindítja az explorer.exe folyamatot — megoldja a lefagyott tálcát vagy eltűnt ikonokat gépújraindítás nélkül.',
+        help_dlspot: 'Megnyitja a hivatalos Spotify letöltési oldalt, ahonnan a Spicetify-kompatibilis klasszikus telepítőt szerezheted be.',
+        help_uefi: 'Közvetlenül az alaplap UEFI / BIOS menüjébe indítja újra a gépet. Két kattintást kér a véletlen újraindítás ellen.'
       }
     };
 
@@ -1533,6 +1763,149 @@
 
     if (appSearchInput) {
       appSearchInput.addEventListener('input', renderAppLibrary);
+    }
+
+    /* ================= SMART FLOATING HELP POPOVER (`?`) ================= */
+    const helpPopover = document.getElementById('help-popover');
+    let activeHelpEl = null;
+
+    function showHelpPopover(el) {
+      const key = el.getAttribute('data-help');
+      const text = t(key);
+      if (!text) return;
+
+      activeHelpEl = el;
+      el.classList.add('active');
+      helpPopover.textContent = text;
+      helpPopover.style.left = '-9999px';
+      helpPopover.style.top = '-9999px';
+      helpPopover.classList.add('visible');
+
+      const rect = el.getBoundingClientRect();
+      const popRect = helpPopover.getBoundingClientRect();
+      const margin = 10;
+
+      let left = rect.left + rect.width / 2 - popRect.width / 2;
+      if (left < margin) left = margin;
+      if (left + popRect.width > window.innerWidth - margin) {
+        left = window.innerWidth - popRect.width - margin;
+      }
+
+      let top = rect.top - popRect.height - 8;
+      if (top < 46) {
+        top = rect.bottom + 8;
+      }
+
+      helpPopover.style.left = Math.round(left) + 'px';
+      helpPopover.style.top = Math.round(top) + 'px';
+    }
+
+    function hideHelpPopover() {
+      if (activeHelpEl) {
+        activeHelpEl.classList.remove('active');
+        activeHelpEl = null;
+      }
+      helpPopover.classList.remove('visible');
+    }
+
+    document.querySelectorAll('.help-q').forEach((el) => {
+      el.addEventListener('mouseenter', () => showHelpPopover(el));
+      el.addEventListener('mouseleave', hideHelpPopover);
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (activeHelpEl === el) hideHelpPopover();
+        else showHelpPopover(el);
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (activeHelpEl && !activeHelpEl.contains(e.target)) hideHelpPopover();
+    });
+
+    /* ================= GITHUB AUTO-UPDATER ================= */
+    const appVerBtn = document.getElementById('app-ver');
+    const updateOverlay = document.getElementById('update-overlay');
+    const updOldVer = document.getElementById('upd-old-ver');
+    const updNewVer = document.getElementById('upd-new-ver');
+    const updNotes = document.getElementById('upd-notes');
+    const updProgWrap = document.getElementById('upd-prog-wrap');
+    const updProgFill = document.getElementById('upd-prog-fill');
+    const updProgText = document.getElementById('upd-prog-text');
+    const updErr = document.getElementById('upd-err');
+    const btnInstallUpdate = document.getElementById('btn-install-update');
+
+    function lockForUpdate(info) {
+      hideHelpPopover();
+      updOldVer.textContent = 'v' + info.currentVersion;
+      updNewVer.textContent = 'v' + info.latestVersion;
+      if (info.notes) {
+        updNotes.textContent = info.notes;
+        updNotes.style.display = 'block';
+      } else {
+        updNotes.style.display = 'none';
+      }
+      updErr.style.display = 'none';
+      updateOverlay.classList.add('active');
+    }
+
+    if (window.velt && window.velt.updater) {
+      window.velt.updater.onUpdateRequired(lockForUpdate);
+
+      window.velt.updater.onUpdateProgress((prog) => {
+        updProgWrap.style.display = 'flex';
+        updProgFill.style.width = (prog.percent || 0) + '%';
+        if (prog.stage === 'connecting') {
+          updProgText.textContent = t('upd_connecting');
+        } else if (prog.stage === 'downloading') {
+          const doneMb = (prog.downloaded / (1024 * 1024)).toFixed(1);
+          const totMb = prog.total > 0 ? ` / ${(prog.total / (1024 * 1024)).toFixed(1)} MB` : ' MB';
+          updProgText.textContent = `${prog.percent}% (${doneMb}${totMb})`;
+        } else if (prog.stage === 'installing') {
+          updProgText.textContent = t('upd_installing');
+        }
+      });
+
+      window.velt.updater.onUpdateError((errMsg) => {
+        updErr.textContent = errMsg;
+        updErr.style.display = 'block';
+        btnInstallUpdate.disabled = false;
+        btnInstallUpdate.textContent = t('upd_retry');
+      });
+
+      btnInstallUpdate.addEventListener('click', async () => {
+        btnInstallUpdate.disabled = true;
+        btnInstallUpdate.textContent = t('upd_installing_btn');
+        updErr.style.display = 'none';
+        updProgWrap.style.display = 'flex';
+        updProgFill.style.width = '0%';
+        updProgText.textContent = t('upd_connecting');
+
+        const res = await window.velt.updater.installUpdate();
+        if (res && !res.ok && res.error) {
+          updErr.textContent = res.error;
+          updErr.style.display = 'block';
+          btnInstallUpdate.disabled = false;
+          btnInstallUpdate.textContent = t('upd_retry');
+        }
+      });
+
+      appVerBtn.addEventListener('click', async () => {
+        const prev = appVerBtn.textContent;
+        appVerBtn.textContent = t('upd_checking');
+        appVerBtn.disabled = true;
+        const res = await window.velt.updater.checkUpdate();
+        appVerBtn.disabled = false;
+        if (res && res.updateAvailable) {
+          appVerBtn.textContent = prev;
+        } else if (res && res.ok) {
+          appVerBtn.textContent = t('upd_latest');
+          setTimeout(() => { appVerBtn.textContent = prev; }, 2200);
+        } else {
+          appVerBtn.textContent = prev;
+          if (res && res.error) appendLog(res.error, 'stderr');
+        }
+      });
     }
 
     /* ================= INIT ================= */

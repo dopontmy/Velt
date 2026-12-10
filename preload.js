@@ -20,5 +20,12 @@ contextBridge.exposeInMainWorld('velt', {
   openSpotify: () => ipcRenderer.invoke('open-spotify'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   onOutput: (cb) => ipcRenderer.on('runner-output', (_, data) => cb(data)),
-  onStatus: (cb) => ipcRenderer.on('runner-status', (_, data) => cb(data))
+  onStatus: (cb) => ipcRenderer.on('runner-status', (_, data) => cb(data)),
+  updater: {
+    checkUpdate: () => ipcRenderer.invoke('app-check-update'),
+    installUpdate: () => ipcRenderer.invoke('app-install-update'),
+    onUpdateRequired: (cb) => ipcRenderer.on('update-required', (_, info) => cb(info)),
+    onUpdateProgress: (cb) => ipcRenderer.on('update-progress', (_, prog) => cb(prog)),
+    onUpdateError: (cb) => ipcRenderer.on('update-error', (_, err) => cb(err))
+  }
 });

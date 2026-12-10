@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpotiPulse</title>
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <style>
+    :root {
+      --bg-0: #080b0e;
+      --bg-1: #0e1419;
+      --bg-2: #141d24;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hi: rgba(30, 215, 96, 0.35);
+      --mint: #1ed760;
+      --mint-bright: #4ef289;
+      --cyan: #00d4ff;
+      --coral: #ff5c72;
+      --amber: #ffb84d;
+      --text: #eef4f7;
+      --muted: #8496a6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 18% 0%, rgba(30, 215, 96, 0.13), transparent 42%),
+        radial-gradient(circle at 92% 95%, rgba(0, 212, 255, 0.11), transparent 45%),
+        var(--bg-0);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #22303c; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--mint); }
+
+    /* CUSTOM FRAMELESS TITLEBAR */
+    .titlebar {
+      height: 44px;
+      background: rgba(11, 16, 20, 0.9);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px 0 16px;
+      -webkit-app-region: drag;
+      flex-shrink: 0;
+    }
+
+    .tb-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tb-brand img {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+    }
+
+    .tb-name {
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, var(--mint-bright), var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .tb-ver {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .tb-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      -webkit-app-region: no-drag;
+    }
+
+    .tb-btn {
+      width: 34px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: 0.14s ease;
+    }
+
+    .tb-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+    .tb-btn.close:hover { background: rgba(255, 92, 114, 0.22); color: #ffb3be; border-color: rgba(255, 92, 114, 0.4); }
+
+    /* APP SHELL */
+    .shell {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: 0;
+    }
+
+    /* SIDEBAR (MODULAR FOR FUTURE TOOLS) */
+    .sidebar {
+      background: rgba(12, 18, 23, 0.78);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .nav-section-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: #5b6e7f;
+      padding: 0 10px 8px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: 0.15s ease;
+      width: 100%;
+    }
+
+    .nav-item:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(30, 215, 96, 0.18), rgba(0, 212, 255, 0.07));
+      border-color: rgba(30, 215, 96, 0.34);
+      color: var(--mint-bright);
+    }
+
+    .nav-item:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      font-size: 9.5px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+    }
+
+    .env-card {
+      background: rgba(18, 26, 33, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+
+    .env-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .env-label { color: var(--muted); }
+    .env-val { font-weight: 700; color: var(--text); font-family: Consolas, monospace; font-size: 11px; }
+    .env-val.ok { color: var(--mint-bright); }
+    .env-val.warn { color: var(--amber); }
+    .env-val.err { color: var(--coral); }
+
+    .btn-refresh-env {
+      margin-top: 2px;
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-refresh-env:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    /* MAIN CONTENT */
+    .content {
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    /* HERO UPDATE PANEL */
+    .hero-card {
+      position: relative;
+      background:
+        radial-gradient(circle at 90% 20%, rgba(0, 212, 255, 0.14), transparent 45%),
+        linear-gradient(135deg, rgba(20, 31, 39, 0.92), rgba(13, 20, 26, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+      flex-shrink: 0;
+    }
+
+    .hero-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .pulse-ring {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(30, 215, 96, 0.2), rgba(0, 212, 255, 0.18));
+      border: 1px solid rgba(30, 215, 96, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+      box-shadow: 0 0 24px rgba(30, 215, 96, 0.18);
+    }
+
+    .eq-bar {
+      width: 5px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--cyan), var(--mint));
+      height: 18px;
+      transition: height 0.2s;
+    }
+    .eq-bar:nth-child(2) { height: 28px; }
+    .eq-bar:nth-child(3) { height: 22px; }
+
+    .pulse-ring.running .eq-bar {
+      animation: eqBounce 0.75s ease-in-out infinite;
+    }
+    .pulse-ring.running .eq-bar:nth-child(2) { animation-delay: 0.18s; }
+    .pulse-ring.running .eq-bar:nth-child(3) { animation-delay: 0.34s; }
+
+    @keyframes eqBounce {
+      0%, 100% { height: 12px; }
+      50% { height: 32px; }
+    }
+
+    .hero-text h1 {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      margin-bottom: 4px;
+    }
+
+    .hero-text p {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .cmd-chip {
+      display: inline-block;
+      margin-top: 6px;
+      font-family: Consolas, 'Cascadia Code', monospace;
+      font-size: 11.5px;
+      color: var(--cyan);
+      background: rgba(0, 212, 255, 0.09);
+      border: 1px solid rgba(0, 212, 255, 0.25);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--mint), #14b856);
+      color: #06140b;
+      border: none;
+      padding: 12px 22px;
+      border-radius: 11px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(30, 215, 96, 0.32);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-primary:active:not(:disabled) { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-stop {
+      display: none;
+      background: rgba(255, 92, 114, 0.18);
+      color: #ff9eab;
+      border: 1px solid rgba(255, 92, 114, 0.5);
+      padding: 12px 16px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-stop:hover { background: rgba(255, 92, 114, 0.3); }
+
+    /* QUICK ACTIONS STRIP */
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .quick-btn {
+      background: rgba(19, 28, 35, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      cursor: pointer;
+      transition: 0.15s ease;
+      color: var(--text);
+    }
+
+    .quick-btn:hover:not(:disabled) {
+      border-color: var(--border-hi);
+      background: rgba(24, 36, 45, 0.95);
+      transform: translateY(-1px);
+    }
+    .quick-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .quick-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .quick-sub { font-size: 11px; color: var(--muted); font-family: Consolas, monospace; }
+
+    /* LIVE TERMINAL */
+    .terminal-card {
+      flex: 1;
+      min-height: 210px;
+      background: #070a0d;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .term-head {
+      height: 40px;
+      padding: 0 14px;
+      background: rgba(16, 23, 29, 0.92);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .term-status-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #4b5d6c;
+    }
+    .dot.running { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+    .dot.ok { background: var(--mint); box-shadow: 0 0 10px var(--mint); }
+    .dot.err { background: var(--coral); box-shadow: 0 0 10px var(--coral); }
+
+    .term-tools { display: flex; gap: 6px; }
+    .term-tool-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .term-tool-btn:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.22); }
+
+    .term-body {
+      flex: 1;
+      padding: 12px 14px;
+      overflow-y: auto;
+      font-family: Consolas, 'Cascadia Code', monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      user-select: text;
+    }
+
+    .log-line { white-space: pre-wrap; word-break: break-word; margin-bottom: 2px; }
+    .log-time { color: #475a6b; margin-right: 8px; }
+    .log-meta { color: var(--cyan); font-weight: 700; }
+    .log-stdout { color: #d6e4ed; }
+    .log-stderr { color: var(--coral); }
+    .log-ok { color: var(--mint-bright); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="titlebar">
+    <div class="tb-brand">
+      <img src="assets/icon.png" alt="SpotiPulse" />
+      <span class="tb-name">SPOTIPULSE</span>
+      <span class="tb-ver" id="ver-pill">v1.0.0</span>
+    </div>
+    <div class="tb-controls">
+      <button class="tb-btn" id="btn-min" title="Kis méret">—</button>
+      <button class="tb-btn" id="btn-max" title="Teljes méret">□</button>
+      <button class="tb-btn close" id="btn-close" title="Bezárás">✕</button>
+    </div>
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div>
+        <div class="nav-section-label">Modulok</div>
+        <div class="nav-list">
+          <button class="nav-item active" type="button">
+            <span>⚡</span>
+            <span>Spotify / Spicetify</span>
+          </button>
+          <button class="nav-item" type="button" disabled>
+            <span>🧩</span>
+            <span>További eszközök</span>
+            <span class="nav-badge">Később</span>
+          </button>
+          <button class="nav-item" type="button" disabled>
+            <span>⬆️</span>
+            <span>Auto-Update</span>
+            <span class="nav-badge">Később</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="env-card">
+        <div class="env-row">
+          <span class="env-label">Spicetify CLI</span>
+          <span class="env-val" id="env-spicetify">Ellenőrzés...</span>
+        </div>
+        <div class="env-row">
+          <span class="env-label">Spotify app</span>
+          <span class="env-val" id="env-spotify">Ellenőrzés...</span>
+        </div>
+        <button class="btn-refresh-env" id="btn-env-refresh" type="button">↻ Állapot frissítése</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section class="hero-card">
+        <div class="hero-left">
+          <div class="pulse-ring" id="pulse-ring">
+            <div class="eq-bar"></div>
+            <div class="eq-bar"></div>
+            <div class="eq-bar"></div>
+          </div>
+          <div class="hero-text">
+            <h1>Spicetify & Spotify Frissítő</h1>
+            <p>Egyetlen kattintással lefuttatja a PowerShell frissítési parancsot élő kimenettel.</p>
+            <span class="cmd-chip">spicetify.exe update</span>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button class="btn-stop" id="btn-stop" type="button">■ Leállítás</button>
+          <button class="btn-primary" id="btn-main-update" type="button">⚡ Frissítés indítása</button>
+        </div>
+      </section>
+
+      <section class="quick-grid">
+        <button class="quick-btn" data-action="spicetify_backup_apply" type="button">
+          <span class="quick-title">🛡️ Backup & Apply</span>
+          <span class="quick-sub">spicetify backup apply</span>
+        </button>
+        <button class="quick-btn" data-action="spicetify_upgrade" type="button">
+          <span class="quick-title">🚀 CLI Upgrade</span>
+          <span class="quick-sub">spicetify upgrade</span>
+        </button>
+        <button class="quick-btn" data-action="spicetify_restore" type="button">
+          <span class="quick-title">♻️ Restore</span>
+          <span class="quick-sub">spicetify restore</span>
+        </button>
+        <button class="quick-btn" id="btn-open-spotify" type="button">
+          <span class="quick-title">🎧 Spotify Indítása</span>
+          <span class="quick-sub">spotify:</span>
+        </button>
+      </section>
+
+      <section class="terminal-card">
+        <div class="term-head">
+          <div class="term-status-wrap">
+            <span class="dot" id="term-dot"></span>
+            <span id="term-status">Készen áll — kattints a Frissítés indítása gombra</span>
+          </div>
+          <div class="term-tools">
+            <button class="term-tool-btn" id="btn-copy-log" type="button">📋 Másolás</button>
+            <button class="term-tool-btn" id="btn-clear-log" type="button">🧹 Törlés</button>
+          </div>
+        </div>
+        <div class="term-body" id="term-body"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const verPill = document.getElementById('ver-pill');
+    const envSpicetify = document.getElementById('env-spicetify');
+    const envSpotify = document.getElementById('env-spotify');
+    const btnEnvRefresh = document.getElementById('btn-env-refresh');
+    const pulseRing = document.getElementById('pulse-ring');
+    const btnMainUpdate = document.getElementById('btn-main-update');
+    const btnStop = document.getElementById('btn-stop');
+    const termDot = document.getElementById('term-dot');
+    const termStatus = document.getElementById('term-status');
+    const termBody = document.getElementById('term-body');
+    const quickActionBtns = Array.from(document.querySelectorAll('.quick-btn[data-action]'));
+
+    let isRunning = false;
+    let rawLogs = [];
+
+    // Ablak gombok
+    document.getElementById('btn-min').onclick = () => window.spotiPulse.window.minimize();
+    document.getElementById('btn-max').onclick = () => window.spotiPulse.window.toggleMaximize();
+    document.getElementById('btn-close').onclick = () => window.spotiPulse.window.close();
+
+    function nowTime() {
+      return new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function appendLog(text, type = 'stdout') {
+      const time = nowTime();
+      rawLogs.push(`[${time}] ${text}`);
+      const row = document.createElement('div');
+      row.className = 'log-line';
+
+      const tSpan = document.createElement('span');
+      tSpan.className = 'log-time';
+      tSpan.textContent = `[${time}]`;
+
+      const msgSpan = document.createElement('span');
+      msgSpan.className = `log-${type}`;
+      msgSpan.textContent = text;
+
+      row.appendChild(tSpan);
+      row.appendChild(msgSpan);
+      termBody.appendChild(row);
+      termBody.scrollTop = termBody.scrollHeight;
+    }
+
+    function setRunningUI(running, labelText = '') {
+      isRunning = running;
+      pulseRing.classList.toggle('running', running);
+      btnMainUpdate.disabled = running;
+      btnStop.style.display = running ? 'inline-block' : 'none';
+      quickActionBtns.forEach((b) => { b.disabled = running; });
+      if (running) {
+        termDot.className = 'dot running';
+        termStatus.textContent = labelText || 'Folyamatban...';
+      }
+    }
+
+    async function refreshEnv() {
+      envSpicetify.textContent = 'Ellenőrzés...';
+      envSpicetify.className = 'env-val';
+      envSpotify.textContent = 'Ellenőrzés...';
+      envSpotify.className = 'env-val';
+
+      const res = await window.spotiPulse.checkEnv();
+      if (res.spicetifyInstalled) {
+        envSpicetify.textContent = 'v' + res.spicetifyVersion;
+        envSpicetify.className = 'env-val ok';
+      } else {
+        envSpicetify.textContent = 'Nem található';
+        envSpicetify.className = 'env-val err';
+      }
+
+      if (res.spotifyRunning) {
+        envSpotify.textContent = 'Fut ●';
+        envSpotify.className = 'env-val ok';
+      } else {
+        envSpotify.textContent = 'Nem fut';
+        envSpotify.className = 'env-val warn';
+      }
+    }
+
+    async function triggerAction(actionId) {
+      if (isRunning) return;
+      const res = await window.spotiPulse.runAction(actionId);
+      if (res && !res.ok && res.error) {
+        appendLog(res.error, 'stderr');
+      }
+    }
+
+    btnMainUpdate.addEventListener('click', () => triggerAction('spicetify_update'));
+    btnStop.addEventListener('click', () => window.spotiPulse.cancelAction());
+    btnEnvRefresh.addEventListener('click', refreshEnv);
+    document.getElementById('btn-open-spotify').addEventListener('click', () => {
+      window.spotiPulse.openSpotify();
+      appendLog('Spotify elindítva (spotify:).', 'meta');
+    });
+
+    quickActionBtns.forEach((btn) => {
+      btn.addEventListener('click', () => triggerAction(btn.dataset.action));
+    });
+
+    document.getElementById('btn-clear-log').addEventListener('click', () => {
+      termBody.innerHTML = '';
+      rawLogs = [];
+    });
+
+    document.getElementById('btn-copy-log').addEventListener('click', async () => {
+      if (!rawLogs.length) return;
+      try {
+        await navigator.clipboard.writeText(rawLogs.join('\n'));
+        const b = document.getElementById('btn-copy-log');
+        b.textContent = '✓ Másolva';
+        setTimeout(() => { b.textContent = '📋 Másolás'; }, 1600);
+      } catch {}
+    });
+
+    window.spotiPulse.onOutput((data) => {
+      appendLog(data.text, data.stream || 'stdout');
+    });
+
+    window.spotiPulse.onStatus((st) => {
+      if (st.running) {
+        setRunningUI(true, `Fut: ${st.title} (${st.command})`);
+      } else {
+        setRunningUI(false);
+        const sec = ((st.durationMs || 0) / 1000).toFixed(1);
+        if (st.success) {
+          termDot.className = 'dot ok';
+          termStatus.textContent = `Sikeresen lefutott (${sec} mp)`;
+          appendLog(`Kész! Kilépési kód: 0 (${sec} mp)`, 'ok');
+        } else {
+          termDot.className = 'dot err';
+          termStatus.textContent = `Hiba történt (kód: ${st.code})`;
+          appendLog(`Folyamat leállt hibával (kód: ${st.code})`, 'stderr');
+        }
+        refreshEnv();
+      }
+    });
+
+    // Indítás
+    window.spotiPulse.getVersion().then((v) => { verPill.textContent = 'v' + v; });
+    appendLog('SpotiPulse készen áll. A fő gombbal futtathatod a "spicetify.exe update" parancsot.', 'meta');
+    refreshEnv();
+  </script>
+</body>
+</html>

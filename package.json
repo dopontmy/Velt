@@ -1,0 +1,40 @@
+{
+  "name": "spotipulse",
+  "version": "1.0.0",
+  "description": "SpotiPulse - Modular Spotify & Spicetify Utility Hub",
+  "author": "Domy",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "hu.domy.spotipulse",
+    "productName": "SpotiPulse",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "SpotiPulse.exe"
+    }
+  }
+}

@@ -61,6 +61,30 @@ const ACTIONS = {
   sys_restart_explorer: {
     command: 'Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }; Write-Output "Windows Explorer restarted."',
     autoAnswer: null
+  },
+  gaming_ultimate_power: {
+    command: '$out = powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1; if ($out -match "([0-9a-fA-F-]{36})") { powercfg -setactive $Matches[1]; Write-Output "Ultimate Performance power plan enabled and activated." } else { powercfg -setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c; Write-Output "High Performance power plan activated." }',
+    autoAnswer: null
+  },
+  gaming_disable_sticky_keys: {
+    command: 'Set-ItemProperty -Path "HKCU:\Control Panel\Accessibility\StickyKeys" -Name "Flags" -Value "506" -Force; Set-ItemProperty -Path "HKCU:\Control Panel\Accessibility\ToggleKeys" -Name "Flags" -Value "58" -Force; Set-ItemProperty -Path "HKCU:\Control Panel\Accessibility\Keyboard Response" -Name "Flags" -Value "122" -Force; Write-Output "Sticky Keys, Toggle Keys, and Filter Keys hotkeys disabled."',
+    autoAnswer: null
+  },
+  gaming_install_vencord: {
+    command: '$url = "https://github.com/Vencord/Installer/releases/latest/download/VencordInstallerCli.exe"; $exe = Join-Path $env:TEMP "VencordInstallerCli.exe"; Write-Output "Downloading Vencord Installer..."; iwr -useb $url -OutFile $exe; & $exe -install -branch stable; Write-Output "Vencord installer finished."',
+    autoAnswer: null
+  },
+  privacy_disable_ads: {
+    command: '$p = "HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager"; @("SubscribedContent-338388Enabled","SubscribedContent-338389Enabled","SubscribedContent-338393Enabled","SubscribedContent-353694Enabled","SubscribedContent-353696Enabled","SystemPaneSuggestionsEnabled","SoftLandingEnabled","RotatingLockScreenOverlayEnabled") | ForEach-Object { Set-ItemProperty -Path $p -Name $_ -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue }; Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo" -Name "Enabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue; Write-Output "Windows ads and Start menu suggestions disabled."',
+    autoAnswer: null
+  },
+  privacy_disable_telemetry: {
+    command: 'Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy" -Name "TailoredExperiencesWithDiagnosticDataEnabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue; Set-ItemProperty -Path "HKCU:\Software\Microsoft\InputPersonalization" -Name "RestrictImplicitTextCollection" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue; Set-ItemProperty -Path "HKCU:\Software\Microsoft\InputPersonalization" -Name "RestrictImplicitInkCollection" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue; try { Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection" -Name "AllowTelemetry" -Value 0 -Type DWord -Force -ErrorAction Stop; Write-Output "Telemetry disabled (User + System)." } catch { Write-Output "User telemetry disabled. Run Velt as Administrator to also apply system-wide telemetry policy." }',
+    autoAnswer: null
+  },
+  sys_reboot_uefi: {
+    command: 'shutdown /r /fw /t 3 /c "Velt: Rebooting to UEFI/BIOS..."',
+    autoAnswer: null
   }
 };
 
@@ -220,10 +244,13 @@ async function cleanTempFolders() {
     }
   }
 
-  const mb = (freedBytes / (1024 * 1024)).toFixed(2);
+  const mbNum = freedBytes / (1024 * 1024);
+  const freedLabel = mbNum >= 1024
+    ? `${(mbNum / 1024).toFixed(2)} GB`
+    : `${mbNum.toFixed(2)} MB`;
   sendToUI('runner-output', {
     stream: 'ok',
-    text: `Temp cleanup finished: ${removedItems} items removed (${mb} MB freed), ${skippedItems} in-use items skipped.`
+    text: `Temp cleanup finished: ${removedItems} items removed (${freedLabel} freed), ${skippedItems} in-use items skipped.`
   });
 
   return { ok: true, freedBytes, removedItems, skippedItems };

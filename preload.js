@@ -1,15 +1,18 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('spotiPulse', {
+contextBridge.exposeInMainWorld('velt', {
   window: {
     minimize: () => ipcRenderer.send('win-minimize'),
     toggleMaximize: () => ipcRenderer.send('win-maximize'),
     close: () => ipcRenderer.send('win-close')
   },
-  getVersion: () => ipcRenderer.invoke('app-version'),
+  getMeta: () => ipcRenderer.invoke('app-meta'),
   checkEnv: () => ipcRenderer.invoke('env-check'),
   runAction: (actionId) => ipcRenderer.invoke('run-action', actionId),
   cancelAction: () => ipcRenderer.invoke('cancel-action'),
+  scanTemp: () => ipcRenderer.invoke('temp-scan'),
+  cleanTemp: () => ipcRenderer.invoke('temp-clean'),
+  openTempFolder: () => ipcRenderer.invoke('open-temp-folder'),
   openSpotify: () => ipcRenderer.invoke('open-spotify'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   onOutput: (cb) => ipcRenderer.on('runner-output', (_, data) => cb(data)),

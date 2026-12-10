@@ -1,4 +1,4 @@
-name: Build SpotiPulse EXE
+name: Build Velt EXE
 
 on:
   push:
@@ -10,24 +10,24 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Kód letöltése
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Node.js beállítása
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Függőségek telepítése
+      - name: Install dependencies
         run: npm install
 
-      - name: Hordozható Windows .exe fordítása
+      - name: Build portable Windows EXE
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run build
 
-      - name: SpotiPulse.exe feltöltése (Artifact)
+      - name: Upload Velt.exe artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SpotiPulse-Windows
-          path: dist/SpotiPulse.exe
+          name: Velt-Windows
+          path: dist/Velt.exe

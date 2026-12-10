@@ -1,7 +1,7 @@
 {
-  "name": "spotipulse",
+  "name": "velt",
   "version": "1.0.0",
-  "description": "SpotiPulse - Modular Spotify & Spicetify Utility Hub",
+  "description": "Velt - Lightweight Windows & Spicetify Utility",
   "author": "Domy",
   "main": "main.js",
   "scripts": {
@@ -13,8 +13,8 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "hu.domy.spotipulse",
-    "productName": "SpotiPulse",
+    "appId": "hu.velt.app",
+    "productName": "Velt",
     "files": [
       "main.js",
       "preload.js",
@@ -34,7 +34,7 @@
       ]
     },
     "portable": {
-      "artifactName": "SpotiPulse.exe"
+      "artifactName": "Velt.exe"
     }
   }
 }

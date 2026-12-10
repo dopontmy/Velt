@@ -481,6 +481,42 @@
     .stat-label { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.5px; }
     .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
+
+    /* APP LIBRARY */
+    .search-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      width: 210px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--border-strong); }
+
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .app-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .app-info { min-width: 0; }
+    .app-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .app-desc { font-size: 11px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app-btns { display: flex; gap: 6px; flex-shrink: 0; }
+
     /* BOTTOM CONSOLE */
     .console-bar {
       height: 185px;
@@ -547,7 +583,7 @@
     <div class="tb-left">
       <img src="assets/icon.png" alt="Velt" />
       <span class="tb-title">Velt</span>
-      <span class="tb-ver" id="app-ver">v1.1.0</span>
+      <span class="tb-ver" id="app-ver">v1.2.0</span>
     </div>
     <div class="tb-right">
       <button class="win-btn" id="btn-min" title="Minimize">
@@ -574,6 +610,10 @@
           <button class="nav-btn" data-tab="tweaks" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             <span data-i18n="nav_tweaks">Gaming &amp; Privacy</span>
+          </button>
+          <button class="nav-btn" data-tab="apps" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span data-i18n="nav_apps">Apps</span>
           </button>
           <button class="nav-btn" data-tab="system" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -771,6 +811,85 @@
           </div>
         </div>
 
+        <!-- TAB 3: APPS (INSTALL / UNINSTALL + BLOAT REMOVAL) -->
+        <div class="view-pane" id="view-apps">
+          <div class="page-header">
+            <div>
+              <h1 data-i18n="apps_title">Apps Manager</h1>
+              <p data-i18n="apps_subtitle">Install or uninstall essential apps via winget, and remove preinstalled bloat.</p>
+            </div>
+            <input type="text" class="search-input" id="app-search" placeholder="Search apps..." />
+          </div>
+
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title" data-i18n="apps_lib_title">Essential App Library</div>
+                <div class="panel-desc" data-i18n="apps_lib_desc">One-click install or uninstall using Windows Package Manager (winget).</div>
+              </div>
+            </div>
+            <div class="app-grid" id="app-library-grid"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title" data-i18n="bloat_title">Remove Windows Bloatware</div>
+                <div class="panel-desc" data-i18n="bloat_desc">Safely removes common preinstalled Windows Store apps for the current user.</div>
+              </div>
+            </div>
+            <div class="action-grid">
+              <button class="action-tile" data-action="bloat_bing" type="button">
+                <div>
+                  <div class="tile-title" data-i18n="bloat_bing">Bing News &amp; Weather</div>
+                  <div class="tile-sub">Remove-AppxPackage</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="bloat_clipchamp" type="button">
+                <div>
+                  <div class="tile-title">Clipchamp</div>
+                  <div class="tile-sub">Remove-AppxPackage</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="bloat_solitaire" type="button">
+                <div>
+                  <div class="tile-title" data-i18n="bloat_solitaire">Solitaire Collection</div>
+                  <div class="tile-sub">Remove-AppxPackage</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="bloat_teams" type="button">
+                <div>
+                  <div class="tile-title">Microsoft Teams</div>
+                  <div class="tile-sub">Remove-AppxPackage</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="bloat_feedback" type="button">
+                <div>
+                  <div class="tile-title" data-i18n="bloat_feedback">Feedback Hub &amp; Tips</div>
+                  <div class="tile-sub">Remove-AppxPackage</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="bloat_cortana" type="button">
+                <div>
+                  <div class="tile-title">Cortana &amp; Copilot</div>
+                  <div class="tile-sub">Remove-AppxPackage</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- TAB 2: SYSTEM & TEMP CLEANER -->
         <div class="view-pane" id="view-system">
           <div class="page-header">
@@ -801,6 +920,30 @@
               <div class="stat-box">
                 <div class="stat-label" data-i18n="stat_files">Files Found</div>
                 <div class="stat-val" id="temp-files">--</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title" data-i18n="prefetch_title">Windows Prefetch Folder</div>
+                <div class="panel-desc" data-i18n="prefetch_desc">Clears cached app launch data from C:\Windows\Prefetch (requires Administrator privileges).</div>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-sm" id="btn-open-prefetch" type="button" data-i18n="btn_open_folder">Open Folder</button>
+                <button class="btn btn-primary btn-sm" id="btn-clean-prefetch" type="button" data-i18n="btn_clean_prefetch">Clean Prefetch</button>
+              </div>
+            </div>
+
+            <div class="stat-row">
+              <div class="stat-box">
+                <div class="stat-label" data-i18n="stat_prefetch_size">Prefetch Size</div>
+                <div class="stat-val" id="prefetch-size">-- MB</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label" data-i18n="stat_files">Files Found</div>
+                <div class="stat-val" id="prefetch-files">--</div>
               </div>
             </div>
           </div>
@@ -938,7 +1081,25 @@
         act_tele_title: 'Disable Telemetry',
         act_tele_sub: 'Reduces diagnostic data collection',
         act_uefi_title: 'Reboot to UEFI / BIOS',
-        act_uefi_confirm: 'Click again to reboot now!'
+        act_uefi_confirm: 'Click again to reboot now!',
+        nav_apps: 'Apps',
+        apps_title: 'Apps Manager',
+        apps_subtitle: 'Install or uninstall essential apps via winget, and remove preinstalled bloat.',
+        apps_lib_title: 'Essential App Library',
+        apps_lib_desc: 'One-click install or uninstall using Windows Package Manager (winget).',
+        btn_install: 'Install',
+        btn_uninstall: 'Uninstall',
+        search_placeholder: 'Search apps...',
+        bloat_title: 'Remove Windows Bloatware',
+        bloat_desc: 'Safely removes common preinstalled Windows Store apps for the current user.',
+        bloat_bing: 'Bing News & Weather',
+        bloat_solitaire: 'Solitaire Collection',
+        bloat_feedback: 'Feedback Hub & Tips',
+        prefetch_title: 'Windows Prefetch Folder',
+        prefetch_desc: 'Clears cached app launch data from C:\Windows\Prefetch (requires Administrator privileges).',
+        btn_clean_prefetch: 'Clean Prefetch',
+        stat_prefetch_size: 'Prefetch Size',
+        admin_required: 'Admin required'
       },
       hu: {
         nav_tools: 'Eszközök',
@@ -1006,7 +1167,25 @@
         act_tele_title: 'Telemetria csökkentése',
         act_tele_sub: 'Diagnosztikai adatgyűjtés korlátozása',
         act_uefi_title: 'Újraindítás UEFI / BIOS-ba',
-        act_uefi_confirm: 'Kattints még egyszer az újraindításhoz!'
+        act_uefi_confirm: 'Kattints még egyszer az újraindításhoz!',
+        nav_apps: 'Alkalmazások',
+        apps_title: 'Alkalmazáskezelő',
+        apps_subtitle: 'Fontos programok telepítése vagy törlése winget-tel, és felesleges Windows appok eltávolítása.',
+        apps_lib_title: 'Alkalmazás könyvtár',
+        apps_lib_desc: 'Egykattintásos telepítés vagy eltávolítás a Windows Package Manager (winget) segítségével.',
+        btn_install: 'Telepítés',
+        btn_uninstall: 'Törlés',
+        search_placeholder: 'App keresése...',
+        bloat_title: 'Windows Bloatware eltávolítása',
+        bloat_desc: 'Biztonságosan törli a felesleges gyári Windows Store alkalmazásokat az aktuális felhasználónál.',
+        bloat_bing: 'Bing Hírek & Időjárás',
+        bloat_solitaire: 'Solitaire Collection',
+        bloat_feedback: 'Visszajelzési központ & Tippek',
+        prefetch_title: 'Windows Prefetch mappa',
+        prefetch_desc: 'Törli a gyorsítótárazott indítási fájlokat a C:\Windows\Prefetch mappából (Rendszergazdai jog szükséges).',
+        btn_clean_prefetch: 'Prefetch törlése',
+        stat_prefetch_size: 'Prefetch mérete',
+        admin_required: 'Admin jog kell'
       }
     };
 
@@ -1050,6 +1229,9 @@
         el.textContent = t(key);
       });
 
+      const searchEl = document.getElementById('app-search');
+      if (searchEl) searchEl.placeholder = t('search_placeholder');
+      renderAppLibrary();
       if (lastEnv) renderEnv(lastEnv);
     }
 
@@ -1066,7 +1248,7 @@
         const target = btn.dataset.tab;
         document.querySelectorAll('.nav-btn[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
         document.querySelectorAll('.view-pane').forEach((v) => v.classList.toggle('active', v.id === 'view-' + target));
-        if (target === 'system') refreshTempStats();
+        if (target === 'system') { refreshTempStats(); refreshPrefetchStats(); }
       });
     });
 
@@ -1176,7 +1358,10 @@
     }
 
     document.getElementById('btn-env-refresh').onclick = refreshEnv;
-    document.getElementById('btn-temp-rescan').onclick = refreshTempStats;
+    document.getElementById('btn-temp-rescan').onclick = () => {
+      refreshTempStats();
+      refreshPrefetchStats();
+    };
 
     btnCleanTemp.onclick = async () => {
       if (isRunning) return;
@@ -1195,8 +1380,11 @@
       isRunning = busy;
       btnMainUpdate.disabled = busy;
       btnCleanTemp.disabled = busy;
+      const btnCleanPref = document.getElementById('btn-clean-prefetch');
+      if (btnCleanPref) btnCleanPref.disabled = busy;
       btnStop.style.display = busy ? 'inline-flex' : 'none';
       actionElements.forEach((el) => { el.disabled = busy; });
+      document.querySelectorAll('.app-winget-btn').forEach((el) => { el.disabled = busy; });
       if (busy) {
         consoleDot.className = 'dot warn';
         consoleStatusText.textContent = label || t('console_running');
@@ -1262,11 +1450,100 @@
       runAction('sys_reboot_uefi');
     });
 
+    /* ================= PREFETCH & APP LIBRARY ================= */
+    let curatedApps = [];
+    const appLibraryGrid = document.getElementById('app-library-grid');
+    const appSearchInput = document.getElementById('app-search');
+    const btnCleanPrefetch = document.getElementById('btn-clean-prefetch');
+
+    function formatBytesUI(bytes) {
+      const mbNum = bytes / (1024 * 1024);
+      return mbNum >= 1024 ? `${(mbNum / 1024).toFixed(2)} GB` : `${mbNum.toFixed(1)} MB`;
+    }
+
+    async function refreshPrefetchStats() {
+      const szEl = document.getElementById('prefetch-size');
+      const flEl = document.getElementById('prefetch-files');
+      szEl.textContent = '...';
+      flEl.textContent = '...';
+      const res = await window.velt.scanPrefetch();
+      if (res && res.ok) {
+        if (res.accessDenied) {
+          szEl.textContent = t('admin_required');
+          flEl.textContent = '--';
+        } else {
+          szEl.textContent = formatBytesUI(res.bytes);
+          flEl.textContent = String(res.files);
+        }
+      }
+    }
+
+    document.getElementById('btn-open-prefetch').onclick = () => window.velt.openPrefetchFolder();
+
+    btnCleanPrefetch.onclick = async () => {
+      if (isRunning) return;
+      btnCleanPrefetch.disabled = true;
+      consoleDot.className = 'dot warn';
+      consoleStatusText.textContent = t('cleaning');
+      const res = await window.velt.cleanPrefetch();
+      btnCleanPrefetch.disabled = false;
+      if (res && res.accessDenied && res.removedItems === 0) {
+        consoleDot.className = 'dot err';
+        consoleStatusText.textContent = t('admin_required');
+      } else {
+        consoleDot.className = 'dot ok';
+        consoleStatusText.textContent = t('console_done');
+      }
+      refreshPrefetchStats();
+    };
+
+    function renderAppLibrary() {
+      if (!appLibraryGrid) return;
+      const q = (appSearchInput ? appSearchInput.value : '').trim().toLowerCase();
+      appLibraryGrid.innerHTML = '';
+      const filtered = curatedApps.filter((a) =>
+        !q || a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q)
+      );
+
+      filtered.forEach((app) => {
+        const card = document.createElement('div');
+        card.className = 'app-card';
+        const desc = currentLang === 'hu' ? app.descHu : app.descEn;
+        card.innerHTML = `
+          <div class="app-info">
+            <div class="app-name">${app.name}</div>
+            <div class="app-desc" title="${desc}">${desc}</div>
+          </div>
+          <div class="app-btns">
+            <button type="button" class="btn btn-primary btn-sm app-winget-btn" data-mode="install" data-id="${app.id}">${t('btn_install')}</button>
+            <button type="button" class="btn btn-danger btn-sm app-winget-btn" data-mode="uninstall" data-id="${app.id}">${t('btn_uninstall')}</button>
+          </div>
+        `;
+        card.querySelectorAll('.app-winget-btn').forEach((b) => {
+          b.disabled = isRunning;
+          b.addEventListener('click', async () => {
+            if (isRunning) return;
+            const res = await window.velt.wingetApp(b.dataset.mode, b.dataset.id);
+            if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+          });
+        });
+        appLibraryGrid.appendChild(card);
+      });
+    }
+
+    if (appSearchInput) {
+      appSearchInput.addEventListener('input', renderAppLibrary);
+    }
+
     /* ================= INIT ================= */
     applyLanguage(currentLang);
     window.velt.getMeta().then((meta) => {
       if (meta && meta.version) document.getElementById('app-ver').textContent = 'v' + meta.version;
       if (meta && meta.links) appLinks = { ...appLinks, ...meta.links };
+      if (meta && Array.isArray(meta.apps)) {
+        curatedApps = meta.apps;
+        renderAppLibrary();
+      }
     });
     refreshEnv();
   </script>

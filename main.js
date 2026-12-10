@@ -24,20 +24,37 @@ const APP_LINKS = {
   spotifyDownload: 'https://www.spotify.com/download/windows/'
 };
 
-// Engedélyezett, válogatott App Library (winget ID-k)
+// Ninite-stílusú, kategóriákba rendezett App Library (winget ID-k)
 const CURATED_APPS = [
+  // Browsers
   { id: 'Brave.Brave', name: 'Brave Browser', category: 'browser', descEn: 'Fast, privacy-focused Chromium browser', descHu: 'Gyors, reklámblokkolós böngésző' },
   { id: 'Mozilla.Firefox', name: 'Firefox', category: 'browser', descEn: 'Open-source web browser', descHu: 'Nyílt forráskódú böngésző' },
-  { id: 'Discord.Discord', name: 'Discord', category: 'social', descEn: 'Voice, video, and community chat', descHu: 'Hang-, videó- és közösségi chat' },
-  { id: 'Spotify.Spotify', name: 'Spotify', category: 'media', descEn: 'Classic desktop Spotify client (Spicetify ready)', descHu: 'Klasszikus asztali Spotify (Spicetify kompatibilis)' },
+  { id: 'Google.Chrome', name: 'Google Chrome', category: 'browser', descEn: 'Standard Chromium web browser', descHu: 'Népszerű Chromium böngésző' },
+
+  // Messaging & Gaming
+  { id: 'Discord.Discord', name: 'Discord', category: 'gaming', descEn: 'Voice, video, and community chat', descHu: 'Hang-, videó- és közösségi chat' },
   { id: 'Valve.Steam', name: 'Steam', category: 'gaming', descEn: 'PC gaming platform and launcher', descHu: 'PC-s játékplatform és indító' },
+  { id: 'EpicGames.EpicGamesLauncher', name: 'Epic Games', category: 'gaming', descEn: 'Epic Games Store & launcher', descHu: 'Epic Games áruház és indító' },
+
+  // Media
+  { id: 'Spotify.Spotify', name: 'Spotify', category: 'media', descEn: 'Classic desktop Spotify (Spicetify ready)', descHu: 'Klasszikus asztali Spotify (Spicetify kompatibilis)' },
   { id: 'OBSProject.OBSStudio', name: 'OBS Studio', category: 'media', descEn: 'Streaming and screen recording', descHu: 'Streamelés és képernyőfelvétel' },
   { id: 'VideoLAN.VLC', name: 'VLC Media Player', category: 'media', descEn: 'Lightweight video & audio player', descHu: 'Mindent lejátszó médialejátszó' },
-  { id: '7zip.7zip', name: '7-Zip', category: 'utility', descEn: 'Fast file archiver (ZIP, 7z, RAR)', descHu: 'Gyors tömörítő (ZIP, 7z, RAR)' },
+
+  // Compression & Utilities
+  { id: 'RARLab.WinRAR', name: 'WinRAR', category: 'utility', descEn: 'Popular RAR & ZIP archive manager', descHu: 'Népszerű RAR és ZIP tömörítő' },
+  { id: '7zip.7zip', name: '7-Zip', category: 'utility', descEn: 'Fast open-source archiver (ZIP, 7z, RAR)', descHu: 'Gyors nyílt forráskódú tömörítő' },
   { id: 'voidtools.Everything', name: 'Everything', category: 'utility', descEn: 'Instant Windows file search', descHu: 'Azonnali Windows fájlkereső' },
   { id: 'Microsoft.PowerToys', name: 'PowerToys', category: 'utility', descEn: 'Official Microsoft power-user tools', descHu: 'Hivatalos Microsoft kiegészítő eszközök' },
+  { id: 'qBittorrent.qBittorrent', name: 'qBittorrent', category: 'utility', descEn: 'Lightweight ad-free torrent client', descHu: 'Könnyű, reklámmentes torrent kliens' },
+
+  // Developer Tools
+  { id: 'Microsoft.VisualStudio.2022.Community', name: 'Visual Studio 2022', category: 'dev', descEn: 'Full Microsoft IDE (C#, C++, .NET, Web)', descHu: 'Teljes Microsoft IDE (C#, C++, .NET, Web)' },
+  { id: 'Microsoft.VisualStudioCode', name: 'VS Code', category: 'dev', descEn: 'Lightweight modern code editor', descHu: 'Gyors, modern kódszerkesztő' },
   { id: 'Notepad++.Notepad++', name: 'Notepad++', category: 'dev', descEn: 'Fast code and text editor', descHu: 'Gyors kód- és szövegszerkesztő' },
-  { id: 'Microsoft.VisualStudioCode', name: 'VS Code', category: 'dev', descEn: 'Modern code editor by Microsoft', descHu: 'Modern kódszerkesztő' }
+  { id: 'Git.Git', name: 'Git', category: 'dev', descEn: 'Version control system for developers', descHu: 'Verziókezelő rendszer fejlesztőknek' },
+  { id: 'OpenJS.NodeJS.LTS', name: 'Node.js LTS', category: 'dev', descEn: 'JavaScript runtime (LTS release)', descHu: 'JavaScript futtatókörnyezet (LTS)' },
+  { id: 'Python.Python.3.12', name: 'Python 3.12', category: 'dev', descEn: 'Python programming language', descHu: 'Python programozási nyelv' }
 ];
 
 const ALLOWED_WINGET_IDS = new Set(CURATED_APPS.map((a) => a.id));
@@ -425,6 +442,21 @@ function runWingetApp(mode, wingetId) {
   return { ok: false, error: 'Invalid mode.' };
 }
 
+function runWingetBatch(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return { ok: false, error: 'No apps selected.' };
+  }
+  const validIds = ids.filter((id) => ALLOWED_WINGET_IDS.has(id));
+  if (validIds.length === 0) {
+    return { ok: false, error: 'No valid apps selected.' };
+  }
+  const parts = validIds.map(
+    (id) => `Write-Output "=== Installing ${id} ==="; winget install --id ${id} -e --accept-package-agreements --accept-source-agreements`
+  );
+  const cmd = parts.join('; ');
+  return runRawPowerShellStreaming(cmd, `winget_batch_${validIds.length}`);
+}
+
 function cancelActiveAction() {
   if (!activeChild) return { ok: false };
   try {
@@ -774,6 +806,7 @@ ipcMain.handle('app-meta', () => ({
 ipcMain.handle('env-check', () => checkEnvironment());
 ipcMain.handle('run-action', (_, actionId) => runStreamingAction(actionId));
 ipcMain.handle('winget-app', (_, { mode, id }) => runWingetApp(mode, id));
+ipcMain.handle('winget-batch', (_, ids) => runWingetBatch(ids));
 ipcMain.handle('cancel-action', () => cancelActiveAction());
 
 ipcMain.handle('temp-scan', () => scanTempFolders());

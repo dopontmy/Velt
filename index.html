@@ -495,27 +495,80 @@
     }
     .search-input:focus { border-color: var(--border-strong); }
 
+    .ninite-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+    }
+
+    .ninite-cat-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .ninite-cat-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-3);
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
     .app-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
+      gap: 8px;
     }
 
     .app-card {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 12px 13px;
+      padding: 10px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+
+    .app-card:hover { background: var(--surface-2); border-color: var(--border-strong); }
+    .app-card.selected {
+      border-color: var(--green);
+      background: rgba(63, 185, 80, 0.08);
+    }
+
+    .app-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .app-cb {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--green);
+      cursor: pointer;
+      flex-shrink: 0;
     }
 
     .app-info { min-width: 0; }
-    .app-name { font-size: 13px; font-weight: 600; color: var(--text); }
-    .app-desc { font-size: 11px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .app-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .app-name { font-size: 12.5px; font-weight: 600; color: var(--text); }
+    .app-desc { font-size: 11px; color: var(--text-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app-btns { display: flex; gap: 5px; flex-shrink: 0; }
 
 
     /* CLICKABLE VERSION BUTTON */
@@ -731,7 +784,7 @@
     <div class="tb-left">
       <img src="assets/icon.png" alt="Velt" />
       <span class="tb-title">Velt</span>
-      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v1.3.0</button>
+      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v1.4.0</button>
     </div>
     <div class="tb-right">
       <button class="win-btn" id="btn-min" title="Minimize">
@@ -976,7 +1029,14 @@
                 <div class="panel-desc" data-i18n="apps_lib_desc">One-click install or uninstall using Windows Package Manager (winget).</div>
               </div>
             </div>
-            <div class="app-grid" id="app-library-grid"></div>
+            <div class="ninite-toolbar">
+              <span style="font-size:12px; color:var(--text-2);" id="ninite-sel-count">0 selected</span>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-sm" id="btn-ninite-clear" data-i18n="btn_clear_sel">Clear Selection</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-ninite-install" disabled data-i18n="btn_install_selected">Install Selected</button>
+              </div>
+            </div>
+            <div id="app-library-grid" style="display:flex; flex-direction:column; gap:14px;"></div>
           </div>
 
           <div class="panel">
@@ -1170,9 +1230,9 @@
       <h2 data-i18n="upd_title">Update Available</h2>
       <p data-i18n="upd_desc">A newer version of Velt is ready. Click below to download, replace the executable, and restart automatically.</p>
       <div class="upd-ver-row">
-        <span style="color:var(--text-3);" id="upd-old-ver">v1.3.0</span>
+        <span style="color:var(--text-3);" id="upd-old-ver">v1.4.0</span>
         <span style="color:var(--text-2);">-&gt;</span>
-        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">v1.3.1</span>
+        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">v1.4.1</span>
       </div>
       <div class="upd-notes" id="upd-notes" style="display:none;"></div>
       <div class="upd-prog-wrap" id="upd-prog-wrap">
@@ -1300,7 +1360,15 @@
         help_dns: 'Clears the local Windows DNS resolver cache. Useful if websites fail to load or after changing network/DNS settings.',
         help_explorer: 'Quickly restarts explorer.exe to fix frozen taskbar, stuck icons, or missing desktop elements without rebooting your PC.',
         help_dlspot: 'Opens the official Spotify download page so you can get the classic desktop version required by Spicetify.',
-        help_uefi: 'Restarts your PC directly into the motherboard UEFI / BIOS setup menu. Requires two clicks to prevent accidental restarts.'
+        help_uefi: 'Restarts your PC directly into the motherboard UEFI / BIOS setup menu. Requires two clicks to prevent accidental restarts.',
+        btn_clear_sel: 'Clear Selection',
+        btn_install_selected: 'Install Selected',
+        ninite_selected: 'selected',
+        cat_browser: 'Web Browsers',
+        cat_gaming: 'Gaming & Messaging',
+        cat_media: 'Media & Streaming',
+        cat_utility: 'Compression & Utilities',
+        cat_dev: 'Developer Tools'
       },
       hu: {
         nav_tools: 'Eszközök',
@@ -1415,7 +1483,15 @@
         help_dns: 'Kiüríti a Windows helyi DNS gyorsítótárát. Hasznos, ha weboldalak nem töltenek be vagy DNS-t váltottál.',
         help_explorer: 'Gyorsan újraindítja az explorer.exe folyamatot — megoldja a lefagyott tálcát vagy eltűnt ikonokat gépújraindítás nélkül.',
         help_dlspot: 'Megnyitja a hivatalos Spotify letöltési oldalt, ahonnan a Spicetify-kompatibilis klasszikus telepítőt szerezheted be.',
-        help_uefi: 'Közvetlenül az alaplap UEFI / BIOS menüjébe indítja újra a gépet. Két kattintást kér a véletlen újraindítás ellen.'
+        help_uefi: 'Közvetlenül az alaplap UEFI / BIOS menüjébe indítja újra a gépet. Két kattintást kér a véletlen újraindítás ellen.',
+        btn_clear_sel: 'Kijelölés törlése',
+        btn_install_selected: 'Kijelöltek telepítése',
+        ninite_selected: 'kijelölve',
+        cat_browser: 'Böngészők',
+        cat_gaming: 'Gaming & Kommunikáció',
+        cat_media: 'Média & Stream',
+        cat_utility: 'Tömörítők & Eszközök',
+        cat_dev: 'Fejlesztői eszközök'
       }
     };
 
@@ -1615,6 +1691,8 @@
       btnStop.style.display = busy ? 'inline-flex' : 'none';
       actionElements.forEach((el) => { el.disabled = busy; });
       document.querySelectorAll('.app-winget-btn').forEach((el) => { el.disabled = busy; });
+      const btnNI = document.getElementById('btn-ninite-install');
+      if (btnNI) btnNI.disabled = busy || selectedAppIds.size === 0;
       if (busy) {
         consoleDot.className = 'dot warn';
         consoleStatusText.textContent = label || t('console_running');
@@ -1727,38 +1805,122 @@
       refreshPrefetchStats();
     };
 
+    const selectedAppIds = new Set();
+    const CATEGORY_ORDER = ['browser', 'gaming', 'media', 'utility', 'dev'];
+    const btnNiniteInstall = document.getElementById('btn-ninite-install');
+    const btnNiniteClear = document.getElementById('btn-ninite-clear');
+    const niniteSelCount = document.getElementById('ninite-sel-count');
+
+    function updateNiniteToolbar() {
+      const count = selectedAppIds.size;
+      if (niniteSelCount) niniteSelCount.textContent = `${count} ${t('ninite_selected')}`;
+      if (btnNiniteInstall) {
+        btnNiniteInstall.disabled = isRunning || count === 0;
+        btnNiniteInstall.textContent = count > 0
+          ? `${t('btn_install_selected')} (${count})`
+          : t('btn_install_selected');
+      }
+    }
+
+    if (btnNiniteClear) {
+      btnNiniteClear.addEventListener('click', () => {
+        selectedAppIds.clear();
+        renderAppLibrary();
+      });
+    }
+
+    if (btnNiniteInstall) {
+      btnNiniteInstall.addEventListener('click', async () => {
+        if (isRunning || selectedAppIds.size === 0) return;
+        const ids = Array.from(selectedAppIds);
+        const res = await window.velt.wingetBatch(ids);
+        if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+      });
+    }
+
     function renderAppLibrary() {
       if (!appLibraryGrid) return;
       const q = (appSearchInput ? appSearchInput.value : '').trim().toLowerCase();
       appLibraryGrid.innerHTML = '';
+
       const filtered = curatedApps.filter((a) =>
         !q || a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q)
       );
 
-      filtered.forEach((app) => {
-        const card = document.createElement('div');
-        card.className = 'app-card';
-        const desc = currentLang === 'hu' ? app.descHu : app.descEn;
-        card.innerHTML = `
-          <div class="app-info">
-            <div class="app-name">${app.name}</div>
-            <div class="app-desc" title="${desc}">${desc}</div>
-          </div>
-          <div class="app-btns">
-            <button type="button" class="btn btn-primary btn-sm app-winget-btn" data-mode="install" data-id="${app.id}">${t('btn_install')}</button>
-            <button type="button" class="btn btn-danger btn-sm app-winget-btn" data-mode="uninstall" data-id="${app.id}">${t('btn_uninstall')}</button>
-          </div>
-        `;
-        card.querySelectorAll('.app-winget-btn').forEach((b) => {
-          b.disabled = isRunning;
-          b.addEventListener('click', async () => {
-            if (isRunning) return;
-            const res = await window.velt.wingetApp(b.dataset.mode, b.dataset.id);
-            if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+      CATEGORY_ORDER.forEach((cat) => {
+        const items = filtered.filter((a) => a.category === cat);
+        if (items.length === 0) return;
+
+        const sec = document.createElement('div');
+        sec.className = 'ninite-cat-section';
+
+        const header = document.createElement('div');
+        header.className = 'ninite-cat-title';
+        header.textContent = t('cat_' + cat);
+        sec.appendChild(header);
+
+        const grid = document.createElement('div');
+        grid.className = 'app-grid';
+
+        items.forEach((app) => {
+          const isSel = selectedAppIds.has(app.id);
+          const card = document.createElement('div');
+          card.className = 'app-card' + (isSel ? ' selected' : '');
+          const desc = currentLang === 'hu' ? app.descHu : app.descEn;
+
+          card.innerHTML = `
+            <div class="app-left">
+              <input type="checkbox" class="app-cb" ${isSel ? 'checked' : ''} />
+              <div class="app-info">
+                <div class="app-name">${app.name}</div>
+                <div class="app-desc" title="${desc}">${desc}</div>
+              </div>
+            </div>
+            <div class="app-btns">
+              <button type="button" class="btn btn-sm app-winget-btn" data-mode="install" data-id="${app.id}">${t('btn_install')}</button>
+              <button type="button" class="btn btn-danger btn-sm app-winget-btn" data-mode="uninstall" data-id="${app.id}">${t('btn_uninstall')}</button>
+            </div>
+          `;
+
+          const cb = card.querySelector('.app-cb');
+          const toggleSelect = () => {
+            if (selectedAppIds.has(app.id)) selectedAppIds.delete(app.id);
+            else selectedAppIds.add(app.id);
+            cb.checked = selectedAppIds.has(app.id);
+            card.classList.toggle('selected', cb.checked);
+            updateNiniteToolbar();
+          };
+
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('.app-winget-btn')) return;
+            if (e.target === cb) {
+              if (cb.checked) selectedAppIds.add(app.id);
+              else selectedAppIds.delete(app.id);
+              card.classList.toggle('selected', cb.checked);
+              updateNiniteToolbar();
+              return;
+            }
+            toggleSelect();
           });
+
+          card.querySelectorAll('.app-winget-btn').forEach((b) => {
+            b.disabled = isRunning;
+            b.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              if (isRunning) return;
+              const res = await window.velt.wingetApp(b.dataset.mode, b.dataset.id);
+              if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+            });
+          });
+
+          grid.appendChild(card);
         });
-        appLibraryGrid.appendChild(card);
+
+        sec.appendChild(grid);
+        appLibraryGrid.appendChild(sec);
       });
+
+      updateNiniteToolbar();
     }
 
     if (appSearchInput) {

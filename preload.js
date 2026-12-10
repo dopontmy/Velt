@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('velt', {
   checkEnv: () => ipcRenderer.invoke('env-check'),
   runAction: (actionId) => ipcRenderer.invoke('run-action', actionId),
   wingetApp: (mode, id) => ipcRenderer.invoke('winget-app', { mode, id }),
+  wingetBatch: (ids) => ipcRenderer.invoke('winget-batch', ids),
   cancelAction: () => ipcRenderer.invoke('cancel-action'),
   scanTemp: () => ipcRenderer.invoke('temp-scan'),
   cleanTemp: () => ipcRenderer.invoke('temp-clean'),

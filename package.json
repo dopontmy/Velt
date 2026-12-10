@@ -1,7 +1,7 @@
 {
   "name": "velt",
-  "version": "1.4.0",
-  "description": "Velt - Lightweight Windows & Spicetify Utility",
+  "version": "1.0.0",
+  "description": "Velt - Lightweight Windows, Spicetify & App Utility",
   "author": "Domy",
   "main": "main.js",
   "scripts": {
@@ -27,15 +27,21 @@
       "icon": "assets/icon.ico",
       "target": [
         {
-          "target": "portable",
+          "target": "nsis",
           "arch": [
             "x64"
           ]
         }
       ]
     },
-    "portable": {
-      "artifactName": "Velt.exe"
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Velt",
+      "artifactName": "Velt-Setup.exe"
     }
   }
 }

@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('velt', {
   cleanPrefetch: () => ipcRenderer.invoke('prefetch-clean'),
   openPrefetchFolder: () => ipcRenderer.invoke('open-prefetch-folder'),
   openSpotify: () => ipcRenderer.invoke('open-spotify'),
+  openSystemUri: (uri) => ipcRenderer.invoke('open-system-uri', uri),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   onOutput: (cb) => ipcRenderer.on('runner-output', (_, data) => cb(data)),
   onStatus: (cb) => ipcRenderer.on('runner-status', (_, data) => cb(data)),

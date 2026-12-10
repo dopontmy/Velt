@@ -571,6 +571,45 @@
     .app-btns { display: flex; gap: 5px; flex-shrink: 0; }
 
 
+
+    /* FIRST-TIME SETUP PRESET CARDS */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .preset-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .preset-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .preset-name { font-size: 13px; font-weight: 700; color: var(--text); }
+    .preset-count {
+      font-size: 10.5px;
+      font-family: Consolas, monospace;
+      color: var(--text-3);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .preset-desc { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
+    .preset-actions { display: flex; gap: 6px; }
+
     /* CLICKABLE VERSION BUTTON */
     .tb-ver-btn {
       font-size: 11px;
@@ -784,7 +823,7 @@
     <div class="tb-left">
       <img src="assets/icon.png" alt="Velt" />
       <span class="tb-title">Velt</span>
-      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v1.4.0</button>
+      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v1.0.0</button>
     </div>
     <div class="tb-right">
       <button class="win-btn" id="btn-min" title="Minimize">
@@ -804,7 +843,11 @@
       <div>
         <div class="nav-group-title" data-i18n="nav_tools">Tools</div>
         <div class="nav-list">
-          <button class="nav-btn active" data-tab="spicetify" type="button">
+          <button class="nav-btn active" data-tab="setup" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <span data-i18n="nav_setup">Quick Setup</span>
+          </button>
+          <button class="nav-btn" data-tab="spicetify" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
             <span data-i18n="nav_spicetify">Spicetify</span>
           </button>
@@ -848,8 +891,127 @@
 
     <div class="workspace">
       <div class="view-scroll">
+        <!-- TAB 0: QUICK SETUP & EVERYDAY TOOLS -->
+        <div class="view-pane active" id="view-setup">
+          <div class="page-header">
+            <div>
+              <h1 data-i18n="qs_title">Quick Setup &amp; Everyday Tools</h1>
+              <p data-i18n="qs_subtitle">Set up a fresh Windows PC in minutes and keep everything updated with one click.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" data-action="setup_upgrade_all" type="button" data-i18n="btn_upgrade_all">Update All Apps</button>
+          </div>
+
+          <!-- One-Click Fresh PC Bundles -->
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title title-with-help"><span data-i18n="qs_packs_title">First-Time PC Packs</span><span class="help-q" data-help="help_qs_packs">?</span></div>
+                <div class="panel-desc" data-i18n="qs_packs_desc">Pick a preset bundle to select or install essential software all at once.</div>
+              </div>
+            </div>
+            <div class="preset-grid" id="setup-presets-grid"></div>
+          </div>
+
+          <!-- Essential Runtimes (Fresh Windows) -->
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title title-with-help"><span data-i18n="qs_rt_title">Essential Windows Runtimes</span><span class="help-q" data-help="help_qs_runtimes">?</span></div>
+                <div class="panel-desc" data-i18n="qs_rt_desc">Prevents missing DLL errors in games and apps on a fresh Windows install.</div>
+              </div>
+            </div>
+            <div class="action-grid">
+              <button class="action-tile" data-action="setup_runtimes_vcredist" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_vcredist_title">Visual C++ Redistributable</span><span class="help-q" data-help="help_vcredist">?</span></div>
+                  <div class="tile-sub">VC++ 2015-2022 (x64 + x86)</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="setup_runtimes_dotnet" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_dotnet_title">.NET 8 Desktop Runtime</span><span class="help-q" data-help="help_dotnet">?</span></div>
+                  <div class="tile-sub">Microsoft.DotNet.DesktopRuntime.8</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="setup_runtimes_directx" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_directx_title">DirectX Runtime</span><span class="help-q" data-help="help_directx">?</span></div>
+                  <div class="tile-sub">Microsoft.DirectX</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="setup_upgrade_all" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_upgall_title">Update All Installed Apps</span><span class="help-q" data-help="help_upgall">?</span></div>
+                  <div class="tile-sub">winget upgrade --all</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Everyday Maintenance & Shortcuts -->
+          <div class="panel">
+            <div class="panel-title" data-i18n="qs_daily_title">Everyday Helpers &amp; Diagnostics</div>
+            <div class="action-grid">
+              <button class="action-tile" data-action="setup_restore_point" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_rp_title">Create Restore Point</span><span class="help-q" data-help="help_rp">?</span></div>
+                  <div class="tile-sub">Checkpoint-Computer</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="setup_network_repair" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_netrep_title">Network Repair</span><span class="help-q" data-help="help_netrep">?</span></div>
+                  <div class="tile-sub">flushdns + winsock reset</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="setup_sfc_scan" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_sfc_title">Repair Windows Files</span><span class="help-q" data-help="help_sfc">?</span></div>
+                  <div class="tile-sub">sfc /scannow</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+
+              <button class="action-tile" data-action="setup_disk_cleanup" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_cleanmgr_title">Windows Disk Cleanup</span><span class="help-q" data-help="help_cleanmgr">?</span></div>
+                  <div class="tile-sub">cleanmgr.exe</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+
+              <button class="action-tile" data-sysuri="ms-settings:startupapps" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_startup_title">Startup Apps Manager</span><span class="help-q" data-help="help_startup">?</span></div>
+                  <div class="tile-sub">ms-settings:startupapps</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </button>
+
+              <button class="action-tile" data-sysuri="ms-settings:appsfeatures" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span data-i18n="act_winapps_title">Installed Apps Settings</span><span class="help-q" data-help="help_winapps">?</span></div>
+                  <div class="tile-sub">ms-settings:appsfeatures</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- TAB 1: SPICETIFY -->
-        <div class="view-pane active" id="view-spicetify">
+        <div class="view-pane" id="view-spicetify">
           <div class="page-header">
             <div>
               <h1 data-i18n="sp_title">Spicetify Manager</h1>
@@ -1230,9 +1392,9 @@
       <h2 data-i18n="upd_title">Update Available</h2>
       <p data-i18n="upd_desc">A newer version of Velt is ready. Click below to download, replace the executable, and restart automatically.</p>
       <div class="upd-ver-row">
-        <span style="color:var(--text-3);" id="upd-old-ver">v1.4.0</span>
+        <span style="color:var(--text-3);" id="upd-old-ver">v1.0.0</span>
         <span style="color:var(--text-2);">-&gt;</span>
-        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">v1.4.1</span>
+        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">v1.0.1</span>
       </div>
       <div class="upd-notes" id="upd-notes" style="display:none;"></div>
       <div class="upd-prog-wrap" id="upd-prog-wrap">
@@ -1368,7 +1530,40 @@
         cat_gaming: 'Gaming & Messaging',
         cat_media: 'Media & Streaming',
         cat_utility: 'Compression & Utilities',
-        cat_dev: 'Developer Tools'
+        cat_dev: 'Developer Tools',
+        nav_setup: 'Quick Setup',
+        qs_title: 'Quick Setup & Everyday Tools',
+        qs_subtitle: 'Set up a fresh Windows PC in minutes and keep everything updated with one click.',
+        btn_upgrade_all: 'Update All Apps',
+        qs_packs_title: 'First-Time PC Packs',
+        qs_packs_desc: 'Pick a preset bundle to select or install essential software all at once.',
+        btn_select_pack: 'Review in Apps',
+        btn_install_pack: 'Install Pack',
+        qs_rt_title: 'Essential Windows Runtimes',
+        qs_rt_desc: 'Prevents missing DLL errors in games and apps on a fresh Windows install.',
+        act_vcredist_title: 'Visual C++ Redistributable',
+        act_dotnet_title: '.NET 8 Desktop Runtime',
+        act_directx_title: 'DirectX Runtime',
+        act_upgall_title: 'Update All Installed Apps',
+        qs_daily_title: 'Everyday Helpers & Diagnostics',
+        act_rp_title: 'Create Restore Point',
+        act_netrep_title: 'Network Repair',
+        act_sfc_title: 'Repair Windows Files',
+        act_cleanmgr_title: 'Windows Disk Cleanup',
+        act_startup_title: 'Startup Apps Manager',
+        act_winapps_title: 'Installed Apps Settings',
+        help_qs_packs: 'Ready-made app bundles for fresh Windows installs. Install immediately or click Review to customize your selection in the Apps tab.',
+        help_qs_runtimes: 'Core Microsoft libraries required by most PC games, emulators, and desktop apps.',
+        help_vcredist: 'Installs Microsoft Visual C++ 2015-2022 Redistributable (x64 & x86). Fixes missing VCRUNTIME140.dll and MSVCP140.dll errors.',
+        help_dotnet: 'Installs .NET 8 Desktop Runtime required by modern Windows utilities and desktop apps.',
+        help_directx: 'Installs legacy DirectX runtime libraries needed by many PC games.',
+        help_upgall: 'Runs winget upgrade --all to update all supported programs on your PC to their latest versions in one go.',
+        help_rp: 'Creates a Windows System Restore Point so you can roll back safely if you ever want to undo system tweaks (requires Administrator).',
+        help_netrep: 'Flushes the DNS cache and resets Windows Winsock network sockets to fix connection drops or browser loading issues.',
+        help_sfc: 'Runs Windows System File Checker (sfc /scannow) to detect and repair corrupted Windows system files (requires Administrator).',
+        help_cleanmgr: 'Opens the built-in Windows Disk Cleanup utility to remove old Windows Update files and system caches.',
+        help_startup: 'Opens Windows Startup Apps settings so you can disable slow background apps and speed up PC boot time.',
+        help_winapps: 'Opens Windows Installed Apps settings for managing or uninstalling any program on your PC.'
       },
       hu: {
         nav_tools: 'Eszközök',
@@ -1491,7 +1686,40 @@
         cat_gaming: 'Gaming & Kommunikáció',
         cat_media: 'Média & Stream',
         cat_utility: 'Tömörítők & Eszközök',
-        cat_dev: 'Fejlesztői eszközök'
+        cat_dev: 'Fejlesztői eszközök',
+        nav_setup: 'Első telepítés',
+        qs_title: 'Első telepítés & Napi eszközök',
+        qs_subtitle: 'Friss Windows gyors belövése percek alatt és minden program frissítése egy kattintással.',
+        btn_upgrade_all: 'Összes app frissítése',
+        qs_packs_title: 'Kezdőcsomagok új Windowsra',
+        qs_packs_desc: 'Válassz egy előre összeállított csomagot, és telepítsd az összes fontos programot egyszerre.',
+        btn_select_pack: 'Kijelölés (Apps)',
+        btn_install_pack: 'Csomag telepítése',
+        qs_rt_title: 'Fontos Windows futtatókörnyezetek',
+        qs_rt_desc: 'Megelőzi a hiányzó DLL hibákat játékoknál és programoknál friss Windows telepítés után.',
+        act_vcredist_title: 'Visual C++ Redistributable',
+        act_dotnet_title: '.NET 8 Desktop Runtime',
+        act_directx_title: 'DirectX Runtime',
+        act_upgall_title: 'Összes telepített app frissítése',
+        qs_daily_title: 'Hasznos napi eszközök & Javítás',
+        act_rp_title: 'Visszaállítási pont létrehozása',
+        act_netrep_title: 'Hálózat javítása',
+        act_sfc_title: 'Windows rendszerfájlok javítása',
+        act_cleanmgr_title: 'Windows Lemezkarbantartó',
+        act_startup_title: 'Indítópult (Startup) kezelése',
+        act_winapps_title: 'Telepített alkalmazások',
+        help_qs_packs: 'Előre összeállított programcsomagok friss Windowsra. Azonnal telepítheted őket, vagy a Kijelölés gombbal átdobhatod az Apps fülre finomhangoláshoz.',
+        help_qs_runtimes: 'Alapvető Microsoft csomagok, amiket a legtöbb PC-s játék és program megkövetel.',
+        help_vcredist: 'Telepíti a Visual C++ 2015-2022 csomagot (x64 és x86). Megoldja a hiányzó VCRUNTIME140.dll és MSVCP140.dll hibákat.',
+        help_dotnet: 'Telepíti a .NET 8 Desktop Runtime-ot, amelyet sok modern Windows alkalmazás igényel.',
+        help_directx: 'Telepíti a régebbi DirectX fájlokat, amik sok játéknál kellenek friss rendszeren.',
+        help_upgall: 'Lefuttatja a winget upgrade --all parancsot, ami egyszerre frissíti az összes támogatott programot a gépeden.',
+        help_rp: 'Készít egy Windows rendszer-visszaállítási pontot, így bármikor biztonságosan visszatérhetsz módosítások előtt (Rendszergazdai jog kell).',
+        help_netrep: 'Üríti a DNS gyorsítótárat és alaphelyzetbe állítja a Winsock hálózati réteget internet- vagy betöltési hibák esetén.',
+        help_sfc: 'Lefuttatja a Windows System File Checker (sfc /scannow) vizsgálatot a sérült rendszerfájlok javításához (Rendszergazdai jog kell).',
+        help_cleanmgr: 'Megnyitja a beépített Windows Lemezkarbantartót (pl. régi Windows Update fájlok törléséhez).',
+        help_startup: 'Megnyitja a Windows Indítópult beállításait, ahol kikapcsolhatod a gép indulását lassító programokat.',
+        help_winapps: 'Megnyitja a Windows Telepített alkalmazások listáját bármelyik program gyors kezeléséhez.'
       }
     };
 
@@ -1538,6 +1766,7 @@
       const searchEl = document.getElementById('app-search');
       if (searchEl) searchEl.placeholder = t('search_placeholder');
       renderAppLibrary();
+      renderSetupPresets();
       if (lastEnv) renderEnv(lastEnv);
     }
 
@@ -1693,6 +1922,7 @@
       document.querySelectorAll('.app-winget-btn').forEach((el) => { el.disabled = busy; });
       const btnNI = document.getElementById('btn-ninite-install');
       if (btnNI) btnNI.disabled = busy || selectedAppIds.size === 0;
+      document.querySelectorAll('.preset-install-btn').forEach((el) => { el.disabled = busy; });
       if (busy) {
         consoleDot.className = 'dot warn';
         consoleStatusText.textContent = label || t('console_running');
@@ -1927,6 +2157,63 @@
       appSearchInput.addEventListener('input', renderAppLibrary);
     }
 
+    /* ================= QUICK SETUP PRESETS & SYSTEM SHORTCUTS ================= */
+    let setupPresets = [];
+    const setupPresetsGrid = document.getElementById('setup-presets-grid');
+
+    document.querySelectorAll('[data-sysuri]').forEach((el) => {
+      el.addEventListener('click', () => {
+        window.velt.openSystemUri(el.dataset.sysuri);
+      });
+    });
+
+    function switchToTab(tabName) {
+      document.querySelectorAll('.nav-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.view-pane').forEach((v) => v.classList.toggle('active', v.id === 'view-' + tabName));
+      if (tabName === 'system') { refreshTempStats(); refreshPrefetchStats(); }
+    }
+
+    function renderSetupPresets() {
+      if (!setupPresetsGrid) return;
+      setupPresetsGrid.innerHTML = '';
+      setupPresets.forEach((p) => {
+        const card = document.createElement('div');
+        card.className = 'preset-card';
+        const title = currentLang === 'hu' ? p.nameHu : p.nameEn;
+        const desc = currentLang === 'hu' ? p.descHu : p.descEn;
+        card.innerHTML = `
+          <div>
+            <div class="preset-head">
+              <span class="preset-name">${title}</span>
+              <span class="preset-count">${p.apps.length} apps</span>
+            </div>
+            <div class="preset-desc" style="margin-top:5px;">${desc}</div>
+          </div>
+          <div class="preset-actions">
+            <button type="button" class="btn btn-sm preset-select-btn">${t('btn_select_pack')}</button>
+            <button type="button" class="btn btn-primary btn-sm preset-install-btn">${t('btn_install_pack')}</button>
+          </div>
+        `;
+
+        card.querySelector('.preset-select-btn').addEventListener('click', () => {
+          selectedAppIds.clear();
+          p.apps.forEach((id) => selectedAppIds.add(id));
+          renderAppLibrary();
+          switchToTab('apps');
+        });
+
+        const instBtn = card.querySelector('.preset-install-btn');
+        instBtn.disabled = isRunning;
+        instBtn.addEventListener('click', async () => {
+          if (isRunning) return;
+          const res = await window.velt.wingetBatch(p.apps);
+          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+        });
+
+        setupPresetsGrid.appendChild(card);
+      });
+    }
+
     /* ================= SMART FLOATING HELP POPOVER (`?`) ================= */
     const helpPopover = document.getElementById('help-popover');
     let activeHelpEl = null;
@@ -2078,6 +2365,10 @@
       if (meta && Array.isArray(meta.apps)) {
         curatedApps = meta.apps;
         renderAppLibrary();
+      }
+      if (meta && Array.isArray(meta.presets)) {
+        setupPresets = meta.presets;
+        renderSetupPresets();
       }
     });
     refreshEnv();

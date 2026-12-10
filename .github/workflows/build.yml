@@ -1,4 +1,4 @@
-name: Build & Release Velt
+name: Build & Release Velt Setup
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
           REPO_FULL: ${{ github.repository }}
         run: node -e "const fs=require('fs');const [owner,repo]=process.env.REPO_FULL.split('/');fs.writeFileSync('update-config.json',JSON.stringify({owner,repo,token:process.env.UPDATE_TOKEN||''}));"
 
-      - name: Build portable Windows EXE
+      - name: Build Windows Installer (Velt-Setup.exe)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run build
@@ -42,11 +42,11 @@ jobs:
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version.Trim()
           "tag=v$v" >> $env:GITHUB_OUTPUT
 
-      - name: Upload Velt.exe artifact
+      - name: Upload Velt-Setup.exe artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Velt-Windows
-          path: dist/Velt.exe
+          name: Velt-Windows-Setup
+          path: dist/Velt-Setup.exe
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -55,4 +55,4 @@ jobs:
           name: Velt ${{ steps.ver.outputs.tag }}
           generate_release_notes: true
           make_latest: true
-          files: dist/Velt.exe
+          files: dist/Velt-Setup.exe

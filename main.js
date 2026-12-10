@@ -15,7 +15,6 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('hu.velt.app');
 }
 
-// Konfigurálható linkek
 const APP_LINKS = {
   github: 'https://github.com/dopontmy',
   website: 'https://velt.hu',
@@ -26,41 +25,91 @@ const APP_LINKS = {
 
 // Ninite-stílusú, kategóriákba rendezett App Library (winget ID-k)
 const CURATED_APPS = [
-  // Browsers
+  // Web Browsers
   { id: 'Brave.Brave', name: 'Brave Browser', category: 'browser', descEn: 'Fast, privacy-focused Chromium browser', descHu: 'Gyors, reklámblokkolós böngésző' },
   { id: 'Mozilla.Firefox', name: 'Firefox', category: 'browser', descEn: 'Open-source web browser', descHu: 'Nyílt forráskódú böngésző' },
   { id: 'Google.Chrome', name: 'Google Chrome', category: 'browser', descEn: 'Standard Chromium web browser', descHu: 'Népszerű Chromium böngésző' },
 
-  // Messaging & Gaming
+  // Gaming & Messaging
   { id: 'Discord.Discord', name: 'Discord', category: 'gaming', descEn: 'Voice, video, and community chat', descHu: 'Hang-, videó- és közösségi chat' },
   { id: 'Valve.Steam', name: 'Steam', category: 'gaming', descEn: 'PC gaming platform and launcher', descHu: 'PC-s játékplatform és indító' },
   { id: 'EpicGames.EpicGamesLauncher', name: 'Epic Games', category: 'gaming', descEn: 'Epic Games Store & launcher', descHu: 'Epic Games áruház és indító' },
 
-  // Media
+  // Media & Creative
   { id: 'Spotify.Spotify', name: 'Spotify', category: 'media', descEn: 'Classic desktop Spotify (Spicetify ready)', descHu: 'Klasszikus asztali Spotify (Spicetify kompatibilis)' },
   { id: 'OBSProject.OBSStudio', name: 'OBS Studio', category: 'media', descEn: 'Streaming and screen recording', descHu: 'Streamelés és képernyőfelvétel' },
   { id: 'VideoLAN.VLC', name: 'VLC Media Player', category: 'media', descEn: 'Lightweight video & audio player', descHu: 'Mindent lejátszó médialejátszó' },
+  { id: 'Audacity.Audacity', name: 'Audacity', category: 'media', descEn: 'Free multi-track audio editor & recorder', descHu: 'Ingyenes hangszerkesztő és hangrögzítő' },
+  { id: 'GIMP.GIMP.3', name: 'GIMP', category: 'media', descEn: 'Open-source image & photo editor', descHu: 'Ingyenes képszerkesztő (Photoshop alternatíva)' },
 
-  // Compression & Utilities
+  // Compression, Cleaning & Utilities
   { id: 'RARLab.WinRAR', name: 'WinRAR', category: 'utility', descEn: 'Popular RAR & ZIP archive manager', descHu: 'Népszerű RAR és ZIP tömörítő' },
   { id: '7zip.7zip', name: '7-Zip', category: 'utility', descEn: 'Fast open-source archiver (ZIP, 7z, RAR)', descHu: 'Gyors nyílt forráskódú tömörítő' },
+  { id: 'Piriform.CCleaner', name: 'CCleaner', category: 'utility', descEn: 'PC cleaner and registry maintenance tool', descHu: 'Rendszertisztító és karbantartó' },
   { id: 'voidtools.Everything', name: 'Everything', category: 'utility', descEn: 'Instant Windows file search', descHu: 'Azonnali Windows fájlkereső' },
   { id: 'Microsoft.PowerToys', name: 'PowerToys', category: 'utility', descEn: 'Official Microsoft power-user tools', descHu: 'Hivatalos Microsoft kiegészítő eszközök' },
   { id: 'qBittorrent.qBittorrent', name: 'qBittorrent', category: 'utility', descEn: 'Lightweight ad-free torrent client', descHu: 'Könnyű, reklámmentes torrent kliens' },
 
-  // Developer Tools
+  // Developer & Server Tools
   { id: 'Microsoft.VisualStudio.2022.Community', name: 'Visual Studio 2022', category: 'dev', descEn: 'Full Microsoft IDE (C#, C++, .NET, Web)', descHu: 'Teljes Microsoft IDE (C#, C++, .NET, Web)' },
   { id: 'Microsoft.VisualStudioCode', name: 'VS Code', category: 'dev', descEn: 'Lightweight modern code editor', descHu: 'Gyors, modern kódszerkesztő' },
   { id: 'Notepad++.Notepad++', name: 'Notepad++', category: 'dev', descEn: 'Fast code and text editor', descHu: 'Gyors kód- és szövegszerkesztő' },
+  { id: 'ApacheFriends.Xampp.8.2', name: 'XAMPP 8.2', category: 'dev', descEn: 'Local Apache, PHP & MariaDB web server', descHu: 'Helyi Apache, PHP és MySQL/MariaDB szerver' },
+  { id: 'WinSCP.WinSCP', name: 'WinSCP', category: 'dev', descEn: 'SFTP, FTP & SCP file manager for servers', descHu: 'SFTP / FTP fájlkezelő szerverekhez' },
+  { id: 'TimKosse.FileZilla.Client', name: 'FileZilla', category: 'dev', descEn: 'Cross-platform FTP / SFTP client', descHu: 'Népszerű FTP / SFTP kliens' },
   { id: 'Git.Git', name: 'Git', category: 'dev', descEn: 'Version control system for developers', descHu: 'Verziókezelő rendszer fejlesztőknek' },
+  { id: 'GitHub.cli', name: 'GitHub CLI (gh)', category: 'dev', descEn: 'Official GitHub command-line tool (gh)', descHu: 'Hivatalos GitHub parancssori eszköz (gh)' },
   { id: 'OpenJS.NodeJS.LTS', name: 'Node.js LTS', category: 'dev', descEn: 'JavaScript runtime (LTS release)', descHu: 'JavaScript futtatókörnyezet (LTS)' },
   { id: 'Python.Python.3.12', name: 'Python 3.12', category: 'dev', descEn: 'Python programming language', descHu: 'Python programozási nyelv' }
 ];
 
 const ALLOWED_WINGET_IDS = new Set(CURATED_APPS.map((a) => a.id));
 
+// Első telepítéshez előre összeállított csomagok (Presets)
+const SETUP_PRESETS = [
+  {
+    id: 'essentials',
+    nameEn: 'Fresh PC Essentials',
+    nameHu: 'Alap Windows csomag',
+    descEn: 'Brave, 7-Zip, WinRAR, VLC, Everything, CCleaner',
+    descHu: 'Brave, 7-Zip, WinRAR, VLC, Everything, CCleaner',
+    apps: ['Brave.Brave', '7zip.7zip', 'RARLab.WinRAR', 'VideoLAN.VLC', 'voidtools.Everything', 'Piriform.CCleaner']
+  },
+  {
+    id: 'gamer',
+    nameEn: 'Gamer Starter Pack',
+    nameHu: 'Gamer kezdőcsomag',
+    descEn: 'Steam, Discord, Brave, OBS Studio, 7-Zip, Spotify',
+    descHu: 'Steam, Discord, Brave, OBS Studio, 7-Zip, Spotify',
+    apps: ['Valve.Steam', 'Discord.Discord', 'Brave.Brave', 'OBSProject.OBSStudio', '7zip.7zip', 'Spotify.Spotify']
+  },
+  {
+    id: 'dev',
+    nameEn: 'Developer & Server Pack',
+    nameHu: 'Fejlesztői & Szerver csomag',
+    descEn: 'VS Code, Git, GitHub CLI (gh), Node.js, Python, XAMPP, WinSCP, FileZilla',
+    descHu: 'VS Code, Git, GitHub CLI (gh), Node.js, Python, XAMPP, WinSCP, FileZilla',
+    apps: ['Microsoft.VisualStudioCode', 'Git.Git', 'GitHub.cli', 'OpenJS.NodeJS.LTS', 'Python.Python.3.12', 'ApacheFriends.Xampp.8.2', 'WinSCP.WinSCP', 'TimKosse.FileZilla.Client']
+  },
+  {
+    id: 'creator',
+    nameEn: 'Creator & Media Pack',
+    nameHu: 'Tartalomgyártó csomag',
+    descEn: 'OBS Studio, Audacity, GIMP, VLC, Spotify',
+    descHu: 'OBS Studio, Audacity, GIMP, VLC, Spotify',
+    apps: ['OBSProject.OBSStudio', 'Audacity.Audacity', 'GIMP.GIMP.3', 'VideoLAN.VLC', 'Spotify.Spotify']
+  }
+];
+
+const ALLOWED_SYSTEM_URIS = new Set([
+  'ms-settings:startupapps',
+  'ms-settings:appsfeatures',
+  'ms-settings:windowsupdate'
+]);
+
 // Moduláris PowerShell parancsok
 const ACTIONS = {
+  // Spicetify
   spicetify_update: {
     command: 'spicetify.exe update',
     autoAnswer: null
@@ -85,6 +134,42 @@ const ACTIONS = {
     command: 'iwr -useb https://raw.githubusercontent.com/spicetify/marketplace/main/resources/install.ps1 | iex',
     autoAnswer: null
   },
+
+  // First-time setup & Runtimes & Everyday helpers
+  setup_upgrade_all: {
+    command: 'winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements',
+    autoAnswer: null
+  },
+  setup_runtimes_vcredist: {
+    command: 'Write-Output "Installing Visual C++ Redistributable (x64 & x86)..."; winget install --id Microsoft.VCRedist.2015+.x64 -e --accept-package-agreements --accept-source-agreements; winget install --id Microsoft.VCRedist.2015+.x86 -e --accept-package-agreements --accept-source-agreements',
+    autoAnswer: null
+  },
+  setup_runtimes_dotnet: {
+    command: 'Write-Output "Installing .NET 8 Desktop Runtime..."; winget install --id Microsoft.DotNet.DesktopRuntime.8 -e --accept-package-agreements --accept-source-agreements',
+    autoAnswer: null
+  },
+  setup_runtimes_directx: {
+    command: 'Write-Output "Installing DirectX End-User Runtime..."; winget install --id Microsoft.DirectX -e --accept-package-agreements --accept-source-agreements',
+    autoAnswer: null
+  },
+  setup_restore_point: {
+    command: 'try { Checkpoint-Computer -Description "Velt Restore Point" -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop; Write-Output "System Restore Point created successfully." } catch { Write-Error "Failed to create restore point. Run Velt as Administrator and ensure System Protection is enabled." }',
+    autoAnswer: null
+  },
+  setup_sfc_scan: {
+    command: 'sfc /scannow',
+    autoAnswer: null
+  },
+  setup_network_repair: {
+    command: 'ipconfig /flushdns; netsh winsock reset; Write-Output "DNS flushed and Winsock reset completed. A reboot may be needed for full effect."',
+    autoAnswer: null
+  },
+  setup_disk_cleanup: {
+    command: 'Start-Process cleanmgr.exe; Write-Output "Windows Disk Cleanup launched."',
+    autoAnswer: null
+  },
+
+  // System & Temp
   sys_flush_dns: {
     command: 'ipconfig /flushdns',
     autoAnswer: null
@@ -97,6 +182,12 @@ const ACTIONS = {
     command: 'Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }; Write-Output "Windows Explorer restarted."',
     autoAnswer: null
   },
+  sys_reboot_uefi: {
+    command: 'shutdown /r /fw /t 3 /c "Velt: Rebooting to UEFI/BIOS..."',
+    autoAnswer: null
+  },
+
+  // Gaming & Privacy
   gaming_ultimate_power: {
     command: '$out = powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1; if ($out -match "([0-9a-fA-F-]{36})") { powercfg -setactive $Matches[1]; Write-Output "Ultimate Performance power plan enabled and activated." } else { powercfg -setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c; Write-Output "High Performance power plan activated." }',
     autoAnswer: null
@@ -117,10 +208,8 @@ const ACTIONS = {
     command: 'Set-ItemProperty -Path "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy" -Name "TailoredExperiencesWithDiagnosticDataEnabled" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue; Set-ItemProperty -Path "HKCU:\\Software\\Microsoft\\InputPersonalization" -Name "RestrictImplicitTextCollection" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue; Set-ItemProperty -Path "HKCU:\\Software\\Microsoft\\InputPersonalization" -Name "RestrictImplicitInkCollection" -Value 1 -Type DWord -Force -ErrorAction SilentlyContinue; try { Set-ItemProperty -Path "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection" -Name "AllowTelemetry" -Value 0 -Type DWord -Force -ErrorAction Stop; Write-Output "Telemetry disabled (User + System)." } catch { Write-Output "User telemetry disabled. Run Velt as Administrator to also apply system-wide telemetry policy." }',
     autoAnswer: null
   },
-  sys_reboot_uefi: {
-    command: 'shutdown /r /fw /t 3 /c "Velt: Rebooting to UEFI/BIOS..."',
-    autoAnswer: null
-  },
+
+  // Bloatware removal
   bloat_bing: {
     command: 'Get-AppxPackage *BingNews* | Remove-AppxPackage -ErrorAction SilentlyContinue; Get-AppxPackage *BingWeather* | Remove-AppxPackage -ErrorAction SilentlyContinue; Write-Output "Bing News & Weather removed."',
     autoAnswer: null
@@ -473,39 +562,7 @@ function cancelActiveAction() {
   }
 }
 
-function createWindow() {
-  mainWindow = new BrowserWindow({
-    width: 1040,
-    height: 690,
-    minWidth: 840,
-    minHeight: 580,
-    show: false,
-    frame: false,
-    backgroundColor: '#0f1115',
-    icon: path.join(__dirname, 'assets', 'icon.ico'),
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      spellcheck: false,
-      backgroundThrottling: true
-    }
-  });
-
-  mainWindow.setMenu(null);
-  mainWindow.once('ready-to-show', () => mainWindow.show());
-  mainWindow.loadFile('index.html');
-}
-
-app.on('second-instance', () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  }
-});
-
-
-/* ================= GITHUB AUTO-UPDATER (.BAT ÖNCSERÉLŐ) ================= */
+/* ================= GITHUB AUTO-UPDATER (VELT-SETUP.EXE NSIS SILENT INSTALLER) ================= */
 const GITHUB_API = 'https://api.github.com';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -527,13 +584,10 @@ function loadUpdateConfig() {
 }
 
 function cleanupOldUpdateFiles() {
-  if (!app.isPackaged) return;
-  const targetExe = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
-  const targetDir = path.dirname(targetExe);
-  const baseName = path.basename(targetExe);
+  const tmp = os.tmpdir();
   const leftovers = [
-    path.join(targetDir, `${baseName}.old`),
-    path.join(targetDir, 'velt-updater.bat')
+    path.join(tmp, 'Velt-Setup-update.exe'),
+    path.join(tmp, 'velt-setup-updater.bat')
   ];
   setTimeout(() => {
     for (const filePath of leftovers) {
@@ -541,7 +595,7 @@ function cleanupOldUpdateFiles() {
         if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
       } catch {}
     }
-  }, 3000);
+  }, 4000);
 }
 
 const UPDATE_CONFIG = loadUpdateConfig();
@@ -564,7 +618,7 @@ function compareVersions(a, b) {
 function getGithubHeaders(accept = 'application/vnd.github+json') {
   const headers = {
     Accept: accept,
-    'User-Agent': 'Velt-Updater/1.3',
+    'User-Agent': 'Velt-Updater/1.0',
     'X-GitHub-Api-Version': '2022-11-28'
   };
   if (UPDATE_CONFIG.token) {
@@ -601,9 +655,12 @@ async function checkForUpdates(isManual = false) {
     const release = await res.json();
     const latestVersion = String(release.tag_name || '').replace(/^v/i, '').trim();
     const assets = Array.isArray(release.assets) ? release.assets : [];
-    const exeAsset = assets.find((a) => String(a.name || '').toLowerCase().endsWith('.exe'));
+    const setupAsset =
+      assets.find((a) => String(a.name || '').toLowerCase() === 'velt-setup.exe') ||
+      assets.find((a) => String(a.name || '').toLowerCase().includes('setup') && String(a.name || '').toLowerCase().endsWith('.exe')) ||
+      assets.find((a) => String(a.name || '').toLowerCase().endsWith('.exe'));
 
-    if (!latestVersion || !exeAsset) {
+    if (!latestVersion || !setupAsset) {
       return { ok: true, updateAvailable: false, currentVersion };
     }
 
@@ -614,9 +671,9 @@ async function checkForUpdates(isManual = false) {
         tagName: release.tag_name,
         title: release.name || `Velt v${latestVersion}`,
         notes: (release.body || '').trim(),
-        assetUrl: exeAsset.url,
-        assetName: exeAsset.name,
-        assetSize: exeAsset.size || 0
+        assetUrl: setupAsset.url,
+        assetName: setupAsset.name,
+        assetSize: setupAsset.size || 0
       };
       sendToUI('update-required', requiredUpdateInfo);
       return { ok: true, updateAvailable: true, info: requiredUpdateInfo };
@@ -631,13 +688,12 @@ async function checkForUpdates(isManual = false) {
 async function downloadAndInstallUpdate() {
   if (!requiredUpdateInfo) return { ok: false, error: 'No pending update.' };
   if (isDownloadingUpdate) return { ok: false, error: 'Update download already in progress.' };
-  if (!app.isPackaged) return { ok: false, error: 'Self-update is only available in packaged .exe builds.' };
+  if (!app.isPackaged) return { ok: false, error: 'Self-update is only available in packaged builds.' };
 
-  const targetExe = process.env.PORTABLE_EXECUTABLE_FILE || app.getPath('exe');
-  const targetDir = path.dirname(targetExe);
-  const baseName = path.basename(targetExe);
-  const newExePath = path.join(targetDir, `${baseName}.new`);
-  const batPath = path.join(targetDir, 'velt-updater.bat');
+  const tmpDir = os.tmpdir();
+  const setupPath = path.join(tmpDir, 'Velt-Setup-update.exe');
+  const batPath = path.join(tmpDir, 'velt-setup-updater.bat');
+  const currentExePath = app.getPath('exe');
 
   isDownloadingUpdate = true;
   sendToUI('update-progress', {
@@ -666,7 +722,7 @@ async function downloadAndInstallUpdate() {
 
     const totalBytes = Number(downloadRes.headers.get('content-length')) || requiredUpdateInfo.assetSize || 0;
     const reader = downloadRes.body.getReader();
-    const writeStream = fs.createWriteStream(newExePath);
+    const writeStream = fs.createWriteStream(setupPath);
 
     let downloadedBytes = 0;
     let lastEmit = 0;
@@ -697,15 +753,15 @@ async function downloadAndInstallUpdate() {
       writeStream.on('error', reject);
     });
 
-    const stat = fs.statSync(newExePath);
-    const fd = fs.openSync(newExePath, 'r');
+    const stat = fs.statSync(setupPath);
+    const fd = fs.openSync(setupPath, 'r');
     const headerBuf = Buffer.alloc(2);
     fs.readSync(fd, headerBuf, 0, 2, 0);
     fs.closeSync(fd);
 
     if (stat.size < 5 * 1024 * 1024 || headerBuf.toString('ascii') !== 'MZ') {
-      fs.unlinkSync(newExePath);
-      throw new Error('Downloaded file is corrupted or not a valid Windows .exe.');
+      fs.unlinkSync(setupPath);
+      throw new Error('Downloaded installer is corrupted or not a valid Windows .exe.');
     }
 
     sendToUI('update-progress', {
@@ -717,38 +773,18 @@ async function downloadAndInstallUpdate() {
 
     if (activeChild) cancelActiveAction();
 
+    // NSIS csendes frissítés (/S), majd az új Velt.exe automatikus újraindítása
     const escBat = (s) => String(s).replace(/%/g, '%%');
     const batContent = [
       '@echo off',
       'chcp 65001 >nul',
-      `set "TARGET=${escBat(baseName)}"`,
-      `set "NEWFILE=${escBat(baseName)}.new"`,
-      `set "OLDFILE=${escBat(baseName)}.old"`,
-      'set "LOGFILE=velt-update.log"',
+      `set "SETUP=${escBat(setupPath)}"`,
+      `set "APPEXE=${escBat(currentExePath)}"`,
       'ping -n 3 127.0.0.1 >nul',
-      'set /a COUNT=0',
-      ':LOOP',
-      'set /a COUNT+=1',
-      'if exist "%TARGET%" (',
-      '  if exist "%OLDFILE%" del /f /q "%OLDFILE%" >nul 2>&1',
-      '  move /y "%TARGET%" "%OLDFILE%" >nul 2>&1',
-      ')',
-      'if not exist "%TARGET%" (',
-      '  if exist "%NEWFILE%" move /y "%NEWFILE%" "%TARGET%" >nul 2>&1',
-      ')',
-      'if exist "%TARGET%" if not exist "%NEWFILE%" goto DONE',
-      'if %COUNT% GEQ 30 goto FAIL',
+      'start "" /wait "%SETUP%" /S',
       'ping -n 2 127.0.0.1 >nul',
-      'goto LOOP',
-      ':DONE',
-      'start "" "%~dp0%TARGET%"',
-      'ping -n 4 127.0.0.1 >nul',
-      'if exist "%OLDFILE%" del /f /q "%OLDFILE%" >nul 2>&1',
-      'if exist "%LOGFILE%" del /f /q "%LOGFILE%" >nul 2>&1',
-      '(goto) 2>nul & del "%~f0"',
-      ':FAIL',
-      'echo Failed to replace executable after 30 attempts (%date% %time%) > "%LOGFILE%"',
-      'if not exist "%TARGET%" if exist "%OLDFILE%" move /y "%OLDFILE%" "%TARGET%" >nul 2>&1',
+      'if exist "%APPEXE%" start "" "%APPEXE%"',
+      'if exist "%SETUP%" del /f /q "%SETUP%" >nul 2>&1',
       '(goto) 2>nul & del "%~f0"'
     ].join('\r\n');
 
@@ -757,9 +793,9 @@ async function downloadAndInstallUpdate() {
     const cmdExe = process.env.ComSpec || 'cmd.exe';
     const child = spawn(
       cmdExe,
-      ['/d', '/c', 'velt-updater.bat'],
+      ['/d', '/c', batPath],
       {
-        cwd: targetDir,
+        cwd: tmpDir,
         detached: true,
         stdio: 'ignore',
         windowsHide: true
@@ -775,15 +811,43 @@ async function downloadAndInstallUpdate() {
   } catch (err) {
     isDownloadingUpdate = false;
     try {
-      if (fs.existsSync(newExePath)) fs.unlinkSync(newExePath);
+      if (fs.existsSync(setupPath)) fs.unlinkSync(setupPath);
     } catch {}
     sendToUI('update-error', err.message || 'Unknown error during update.');
     return { ok: false, error: err.message || 'Unknown error during update.' };
   }
 }
 
-ipcMain.handle('app-check-update', () => checkForUpdates(true));
-ipcMain.handle('app-install-update', () => downloadAndInstallUpdate());
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1060,
+    height: 700,
+    minWidth: 840,
+    minHeight: 580,
+    show: false,
+    frame: false,
+    backgroundColor: '#0f1115',
+    icon: path.join(__dirname, 'assets', 'icon.ico'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      backgroundThrottling: true
+    }
+  });
+
+  mainWindow.setMenu(null);
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.loadFile('index.html');
+}
+
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
 
 /* ================= IPC ================= */
 ipcMain.on('win-minimize', () => {
@@ -801,13 +865,17 @@ ipcMain.on('win-close', () => {
 ipcMain.handle('app-meta', () => ({
   version: app.getVersion(),
   links: APP_LINKS,
-  apps: CURATED_APPS
+  apps: CURATED_APPS,
+  presets: SETUP_PRESETS
 }));
 ipcMain.handle('env-check', () => checkEnvironment());
 ipcMain.handle('run-action', (_, actionId) => runStreamingAction(actionId));
 ipcMain.handle('winget-app', (_, { mode, id }) => runWingetApp(mode, id));
 ipcMain.handle('winget-batch', (_, ids) => runWingetBatch(ids));
 ipcMain.handle('cancel-action', () => cancelActiveAction());
+
+ipcMain.handle('app-check-update', () => checkForUpdates(true));
+ipcMain.handle('app-install-update', () => downloadAndInstallUpdate());
 
 ipcMain.handle('temp-scan', () => scanTempFolders());
 ipcMain.handle('temp-clean', () => cleanFolderList(getTempDirs(), 'Temp'));
@@ -826,6 +894,13 @@ ipcMain.handle('open-prefetch-folder', () => {
 ipcMain.handle('open-spotify', () => {
   shell.openExternal('spotify:');
   return { ok: true };
+});
+ipcMain.handle('open-system-uri', (_, uri) => {
+  if (ALLOWED_SYSTEM_URIS.has(uri)) {
+    shell.openExternal(uri);
+    return { ok: true };
+  }
+  return { ok: false };
 });
 ipcMain.handle('open-external', (_, url) => {
   if (typeof url === 'string' && /^https?:\/\//i.test(url)) {

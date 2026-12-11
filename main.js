@@ -700,7 +700,7 @@ function cancelActiveAction() {
   }
 }
 
-/* ================= GITHUB AUTO-UPDATER (VELT-SETUP.EXE NSIS SILENT INSTALLER) ================= */
+/* ================= GITHUB AUTO-UPDATER (KÖZVETLEN VELT-SETUP.EXE TELEPÍTŐ) ================= */
 const GITHUB_API = 'https://api.github.com';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -830,8 +830,6 @@ async function downloadAndInstallUpdate() {
 
   const tmpDir = os.tmpdir();
   const setupPath = path.join(tmpDir, 'Velt-Setup-update.exe');
-  const batPath = path.join(tmpDir, 'velt-setup-updater.bat');
-  const currentExePath = app.getPath('exe');
 
   isDownloadingUpdate = true;
   sendToUI('update-progress', {
@@ -911,39 +909,15 @@ async function downloadAndInstallUpdate() {
 
     if (activeChild) cancelActiveAction();
 
-    // NSIS csendes frissítés (/S), majd az új Velt.exe automatikus újraindítása
-    const escBat = (s) => String(s).replace(/%/g, '%%');
-    const batContent = [
-      '@echo off',
-      'chcp 65001 >nul',
-      `set "SETUP=${escBat(setupPath)}"`,
-      `set "APPEXE=${escBat(currentExePath)}"`,
-      'ping -n 3 127.0.0.1 >nul',
-      'start "" /wait "%SETUP%" /S',
-      'ping -n 2 127.0.0.1 >nul',
-      'if exist "%APPEXE%" start "" "%APPEXE%"',
-      'if exist "%SETUP%" del /f /q "%SETUP%" >nul 2>&1',
-      '(goto) 2>nul & del "%~f0"'
-    ].join('\r\n');
-
-    fs.writeFileSync(batPath, batContent, 'utf8');
-
-    const cmdExe = process.env.ComSpec || 'cmd.exe';
-    const child = spawn(
-      cmdExe,
-      ['/d', '/c', batPath],
-      {
-        cwd: tmpDir,
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true
-      }
-    );
-    child.unref();
+    // Közvetlen Velt-Setup.exe telepítő indítása (nincs cmd.exe, nincs .bat, nincs ping)
+    const openErr = await shell.openPath(setupPath);
+    if (openErr) {
+      throw new Error(`Nem sikerült elindítani a telepítőt: ${openErr}`);
+    }
 
     setTimeout(() => {
       app.exit(0);
-    }, 350);
+    }, 300);
 
     return { ok: true };
   } catch (err) {

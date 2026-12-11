@@ -2,7 +2,7 @@
 
 Lightweight Windows utility for fresh PC setup, Spicetify management, `winget` bulk app installation, and system cleanup.
 
-- **Website:** [velt.hu](https://velt.hu)
+- **Website:** [github.com/dopontmy/Velt](https://github.com/dopontmy/Velt)
 - **GitHub:** [github.com/dopontmy](https://github.com/dopontmy)
 - **Releases:** [github.com/dopontmy/velt/releases](https://github.com/dopontmy/velt/releases)
 

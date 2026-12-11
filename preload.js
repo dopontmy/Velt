@@ -11,6 +11,16 @@ contextBridge.exposeInMainWorld('velt', {
   runAction: (actionId) => ipcRenderer.invoke('run-action', actionId),
   wingetApp: (mode, id) => ipcRenderer.invoke('winget-app', { mode, id }),
   wingetBatch: (ids) => ipcRenderer.invoke('winget-batch', ids),
+  wingetSearch: (query) => ipcRenderer.invoke('winget-search', query),
+  games: {
+    scan: () => ipcRenderer.invoke('games-scan'),
+    pickExe: () => ipcRenderer.invoke('games-pick-exe'),
+    addCustom: (game) => ipcRenderer.invoke('games-add-custom', game),
+    updateCustom: (game) => ipcRenderer.invoke('games-update-custom', game),
+    removeCustom: (id) => ipcRenderer.invoke('games-remove-custom', id),
+    launch: (game) => ipcRenderer.invoke('games-launch', game),
+    openFolder: (dirPath) => ipcRenderer.invoke('games-open-folder', dirPath)
+  },
   cancelAction: () => ipcRenderer.invoke('cancel-action'),
   scanTemp: () => ipcRenderer.invoke('temp-scan'),
   cleanTemp: () => ipcRenderer.invoke('temp-clean'),

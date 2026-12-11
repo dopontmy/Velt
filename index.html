@@ -572,6 +572,238 @@
 
 
 
+
+
+    /* GAMES LAUNCHER */
+    .game-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .game-filters {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .game-filter-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.12s;
+    }
+    .game-filter-btn:hover { background: var(--surface-2); color: var(--text); }
+    .game-filter-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .game-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 12px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .game-card:hover { background: var(--surface-2); border-color: var(--border-strong); }
+
+    .game-meta { min-width: 0; flex: 1; }
+    .game-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .game-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .game-path { font-size: 11px; font-family: Consolas, monospace; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .plat-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      flex-shrink: 0;
+    }
+    .plat-steam { color: #66c0f4; border-color: rgba(102, 192, 244, 0.35); background: rgba(102, 192, 244, 0.1); }
+    .plat-epic { color: #eceef2; border-color: rgba(236, 238, 242, 0.3); background: rgba(236, 238, 242, 0.08); }
+    .plat-ubisoft { color: #5aa9ff; border-color: rgba(90, 169, 255, 0.35); background: rgba(90, 169, 255, 0.1); }
+    .plat-gog { color: #c084fc; border-color: rgba(192, 132, 252, 0.35); background: rgba(192, 132, 252, 0.1); }
+    .plat-riot { color: #ff5c6c; border-color: rgba(255, 92, 108, 0.35); background: rgba(255, 92, 108, 0.1); }
+    .plat-ea { color: #fb923c; border-color: rgba(251, 146, 60, 0.35); background: rgba(251, 146, 60, 0.1); }
+    .plat-battlenet { color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.1); }
+    .plat-custom { color: var(--green); border-color: rgba(63, 185, 80, 0.35); background: rgba(63, 185, 80, 0.1); }
+
+    .game-btns { display: flex; gap: 5px; flex-shrink: 0; align-items: center; }
+
+    /* ADD/EDIT GAME MODAL */
+    #game-modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 99990;
+      background: rgba(11, 13, 16, 0.84);
+      backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #game-modal-overlay.active { display: flex; }
+
+    .game-modal {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .game-modal h2 { font-size: 16px; font-weight: 700; color: var(--text); }
+
+    .gm-field { display: flex; flex-direction: column; gap: 5px; }
+    .gm-field label { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+    .gm-input-row { display: flex; gap: 7px; }
+    .gm-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .gm-input:focus { border-color: var(--border-strong); }
+
+    .gm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+    /* UNIVERSAL WINGET STORE SEARCH */
+    .store-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .store-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 11px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .store-input:focus { border-color: var(--border-strong); }
+
+    .store-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .store-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+    .store-chip:hover {
+      background: var(--surface-2);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .store-results {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .store-row {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .store-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .store-name-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .store-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .store-badge {
+      font-size: 10px;
+      font-family: Consolas, monospace;
+      color: var(--text-3);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .store-id {
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      color: var(--text-3);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .store-empty {
+      font-size: 12px;
+      color: var(--text-3);
+      padding: 10px 4px;
+    }
+
     /* FIRST-TIME SETUP PRESET CARDS */
     .preset-grid {
       display: grid;
@@ -823,7 +1055,7 @@
     <div class="tb-left">
       <img src="assets/icon.png" alt="Velt" />
       <span class="tb-title">Velt</span>
-      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v1.0.0</button>
+      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v1.1.1</button>
     </div>
     <div class="tb-right">
       <button class="win-btn" id="btn-min" title="Minimize">
@@ -858,6 +1090,10 @@
           <button class="nav-btn" data-tab="apps" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
             <span data-i18n="nav_apps">Apps</span>
+          </button>
+          <button class="nav-btn" data-tab="games" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg>
+            <span data-i18n="nav_games">Games</span>
           </button>
           <button class="nav-btn" data-tab="system" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -1184,6 +1420,35 @@
             <input type="text" class="search-input" id="app-search" placeholder="Search apps..." />
           </div>
 
+          <!-- UNIVERSAL WINGET STORE SEARCH (10,000+ APPS) -->
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title title-with-help"><span data-i18n="store_title">Universal App Store (Winget Search)</span><span class="help-q" data-help="help_winget_store">?</span></div>
+                <div class="panel-desc" data-i18n="store_desc">Search and install almost any Windows app (10,000+ packages from Winget &amp; Microsoft Store).</div>
+              </div>
+              <span class="chip" id="store-status-chip" data-i18n="store_ready">10,000+ apps</span>
+            </div>
+
+            <div class="store-bar">
+              <input type="text" class="store-input" id="winget-store-input" placeholder="Search any app (e.g. Blender, Telegram, Minecraft, Rufus)..." />
+              <button type="button" class="btn btn-primary" id="btn-winget-search" data-i18n="btn_search">Search</button>
+            </div>
+
+            <div class="store-chips" id="store-quick-chips">
+              <button type="button" class="store-chip" data-q="Blender">Blender</button>
+              <button type="button" class="store-chip" data-q="Telegram">Telegram</button>
+              <button type="button" class="store-chip" data-q="WhatsApp">WhatsApp</button>
+              <button type="button" class="store-chip" data-q="Minecraft">Minecraft</button>
+              <button type="button" class="store-chip" data-q="Rufus">Rufus</button>
+              <button type="button" class="store-chip" data-q="AnyDesk">AnyDesk</button>
+              <button type="button" class="store-chip" data-q="ShareX">ShareX</button>
+              <button type="button" class="store-chip" data-q="MSI Afterburner">MSI Afterburner</button>
+            </div>
+
+            <div class="store-results" id="winget-store-results"></div>
+          </div>
+
           <div class="panel">
             <div class="panel-row">
               <div>
@@ -1257,6 +1522,38 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
               </button>
             </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: GAMES LAUNCHER -->
+        <div class="view-pane" id="view-games">
+          <div class="page-header">
+            <div>
+              <h1 class="title-with-help"><span data-i18n="games_title">Games Launcher</span><span class="help-q" data-help="help_games">?</span></h1>
+              <p data-i18n="games_subtitle">Auto-detects installed games from Steam, Epic, Ubisoft, GOG, EA, Battle.net &amp; Riot, or add your own .exe games.</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-sm" id="btn-games-rescan" type="button" data-i18n="btn_rescan_games">Rescan Games</button>
+              <button class="btn btn-primary btn-sm" id="btn-games-add" type="button" data-i18n="btn_add_game">+ Add Game</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="game-toolbar">
+              <div class="game-filters" id="game-filters">
+                <button type="button" class="game-filter-btn active" data-filter="all" data-i18n="flt_all">All</button>
+                <button type="button" class="game-filter-btn" data-filter="custom" data-i18n="flt_custom">Custom</button>
+                <button type="button" class="game-filter-btn" data-filter="steam">Steam</button>
+                <button type="button" class="game-filter-btn" data-filter="epic">Epic</button>
+                <button type="button" class="game-filter-btn" data-filter="ubisoft">Ubisoft</button>
+                <button type="button" class="game-filter-btn" data-filter="gog">GOG</button>
+                <button type="button" class="game-filter-btn" data-filter="riot">Riot</button>
+                <button type="button" class="game-filter-btn" data-filter="other" data-i18n="flt_other">EA / B.net</button>
+              </div>
+              <input type="text" class="search-input" id="game-search" placeholder="Search games..." />
+            </div>
+
+            <div class="game-grid" id="games-grid"></div>
           </div>
         </div>
 
@@ -1360,6 +1657,13 @@
                 </div>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
               </button>
+              <button class="action-tile" id="btn-stop-pc" type="button">
+                <div>
+                  <div class="tile-title title-with-help"><span id="stop-title" data-i18n="act_stop_title">STOP PC</span><span class="help-q" data-help="help_stop">?</span></div>
+                  <div class="tile-sub">shutdown /s /f /t 0</div>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+              </button>
             </div>
           </div>
         </div>
@@ -1382,6 +1686,32 @@
     </div>
   </div>
 
+  <!-- Add / Edit Custom Game Modal -->
+  <div id="game-modal-overlay">
+    <div class="game-modal">
+      <h2 id="gm-title" data-i18n="gm_add_title">Add Custom Game</h2>
+      <div class="gm-field">
+        <label for="gm-name" data-i18n="gm_name_lbl">Game Name</label>
+        <input type="text" class="gm-input" id="gm-name" placeholder="e.g. GTA V, Cyberpunk 2077..." />
+      </div>
+      <div class="gm-field">
+        <label for="gm-exe" data-i18n="gm_exe_lbl">Executable (.exe)</label>
+        <div class="gm-input-row">
+          <input type="text" class="gm-input" id="gm-exe" placeholder="C:\Games\MyGame\game.exe" />
+          <button type="button" class="btn btn-sm" id="gm-browse" data-i18n="btn_browse">Browse</button>
+        </div>
+      </div>
+      <div class="gm-field">
+        <label for="gm-args" data-i18n="gm_args_lbl">Launch Arguments (optional)</label>
+        <input type="text" class="gm-input" id="gm-args" placeholder="-fullscreen -novid" />
+      </div>
+      <div class="gm-actions">
+        <button type="button" class="btn btn-sm" id="gm-cancel" data-i18n="btn_cancel">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="gm-save" data-i18n="btn_save">Save Game</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Help Tooltip -->
   <div id="help-popover" role="tooltip"></div>
 
@@ -1392,9 +1722,9 @@
       <h2 data-i18n="upd_title">Update Available</h2>
       <p data-i18n="upd_desc">A newer version of Velt is ready. Click below to download, replace the executable, and restart automatically.</p>
       <div class="upd-ver-row">
-        <span style="color:var(--text-3);" id="upd-old-ver">v1.0.0</span>
+        <span style="color:var(--text-3);" id="upd-old-ver">v1.1.1</span>
         <span style="color:var(--text-2);">-&gt;</span>
-        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">v1.0.1</span>
+        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">v1.1.2</span>
       </div>
       <div class="upd-notes" id="upd-notes" style="display:none;"></div>
       <div class="upd-prog-wrap" id="upd-prog-wrap">
@@ -1476,6 +1806,8 @@
         act_tele_sub: 'Reduces diagnostic data collection',
         act_uefi_title: 'Reboot to UEFI / BIOS',
         act_uefi_confirm: 'Click again to reboot now!',
+        act_stop_title: 'STOP PC',
+        act_stop_confirm: 'Click again to stop PC now!',
         nav_apps: 'Apps',
         apps_title: 'Apps Manager',
         apps_subtitle: 'Install or uninstall essential apps via winget, and remove preinstalled bloat.',
@@ -1523,6 +1855,7 @@
         help_explorer: 'Quickly restarts explorer.exe to fix frozen taskbar, stuck icons, or missing desktop elements without rebooting your PC.',
         help_dlspot: 'Opens the official Spotify download page so you can get the classic desktop version required by Spicetify.',
         help_uefi: 'Restarts your PC directly into the motherboard UEFI / BIOS setup menu. Requires two clicks to prevent accidental restarts.',
+        help_stop: 'Stops your PC immediately. Requires two clicks to prevent accidental shutdowns.',
         btn_clear_sel: 'Clear Selection',
         btn_install_selected: 'Install Selected',
         ninite_selected: 'selected',
@@ -1563,7 +1896,39 @@
         help_sfc: 'Runs Windows System File Checker (sfc /scannow) to detect and repair corrupted Windows system files (requires Administrator).',
         help_cleanmgr: 'Opens the built-in Windows Disk Cleanup utility to remove old Windows Update files and system caches.',
         help_startup: 'Opens Windows Startup Apps settings so you can disable slow background apps and speed up PC boot time.',
-        help_winapps: 'Opens Windows Installed Apps settings for managing or uninstalling any program on your PC.'
+        help_winapps: 'Opens Windows Installed Apps settings for managing or uninstalling any program on your PC.',
+        store_title: 'Universal App Store (Winget Search)',
+        store_desc: 'Search and install almost any Windows app (10,000+ packages from Winget & Microsoft Store).',
+        store_ready: '10,000+ apps',
+        store_placeholder: 'Search any app (e.g. Blender, Telegram, Minecraft, Rufus)...',
+        btn_search: 'Search',
+        store_searching: 'Searching Winget catalog...',
+        store_no_results: 'No matching packages found. Try a shorter or different keyword.',
+        store_results_count: 'results',
+        help_winget_store: 'Works like UniGetUI / WingetUI: searches the entire official Windows Package Manager (winget + Microsoft Store) catalog so you can install or uninstall virtually any Windows app with one click.',
+        nav_games: 'Games',
+        games_title: 'Games Launcher',
+        games_subtitle: 'Auto-detects installed games from Steam, Epic, Ubisoft, GOG, EA, Battle.net & Riot, or add your own .exe games.',
+        btn_rescan_games: 'Rescan Games',
+        btn_add_game: '+ Add Game',
+        flt_all: 'All',
+        flt_custom: 'Custom',
+        flt_other: 'EA / B.net',
+        game_search_placeholder: 'Search games...',
+        btn_play: 'Play',
+        btn_edit: 'Edit',
+        btn_delete: 'Delete',
+        games_scanning: 'Scanning installed games...',
+        games_empty: 'No games found in this category. Click "+ Add Game" to add any .exe manually.',
+        gm_add_title: 'Add Custom Game',
+        gm_edit_title: 'Edit Custom Game',
+        gm_name_lbl: 'Game Name',
+        gm_exe_lbl: 'Executable (.exe)',
+        gm_args_lbl: 'Launch Arguments (optional)',
+        btn_browse: 'Browse',
+        btn_cancel: 'Cancel',
+        btn_save: 'Save Game',
+        help_games: 'Automatically scans your PC for installed Steam, Epic Games, Ubisoft Connect, GOG, EA App, Battle.net, and Riot Games titles so you can launch them in one click. You can also add, rename, and launch any custom .exe game.'
       },
       hu: {
         nav_tools: 'Eszközök',
@@ -1632,6 +1997,8 @@
         act_tele_sub: 'Diagnosztikai adatgyűjtés korlátozása',
         act_uefi_title: 'Újraindítás UEFI / BIOS-ba',
         act_uefi_confirm: 'Kattints még egyszer az újraindításhoz!',
+        act_stop_title: 'PC LEÁLLÍTÁSA',
+        act_stop_confirm: 'Kattints még egyszer a leállításhozáshoz!',
         nav_apps: 'Alkalmazások',
         apps_title: 'Alkalmazáskezelő',
         apps_subtitle: 'Fontos programok telepítése vagy törlése winget-tel, és felesleges Windows appok eltávolítása.',
@@ -1679,6 +2046,7 @@
         help_explorer: 'Gyorsan újraindítja az explorer.exe folyamatot — megoldja a lefagyott tálcát vagy eltűnt ikonokat gépújraindítás nélkül.',
         help_dlspot: 'Megnyitja a hivatalos Spotify letöltési oldalt, ahonnan a Spicetify-kompatibilis klasszikus telepítőt szerezheted be.',
         help_uefi: 'Közvetlenül az alaplap UEFI / BIOS menüjébe indítja újra a gépet. Két kattintást kér a véletlen újraindítás ellen.',
+        help_stop: 'Közvetlenül leállítja a gépet. Két kattintást kér a véletlen leállítás ellen.',
         btn_clear_sel: 'Kijelölés törlése',
         btn_install_selected: 'Kijelöltek telepítése',
         ninite_selected: 'kijelölve',
@@ -1719,7 +2087,39 @@
         help_sfc: 'Lefuttatja a Windows System File Checker (sfc /scannow) vizsgálatot a sérült rendszerfájlok javításához (Rendszergazdai jog kell).',
         help_cleanmgr: 'Megnyitja a beépített Windows Lemezkarbantartót (pl. régi Windows Update fájlok törléséhez).',
         help_startup: 'Megnyitja a Windows Indítópult beállításait, ahol kikapcsolhatod a gép indulását lassító programokat.',
-        help_winapps: 'Megnyitja a Windows Telepített alkalmazások listáját bármelyik program gyors kezeléséhez.'
+        help_winapps: 'Megnyitja a Windows Telepített alkalmazások listáját bármelyik program gyors kezeléséhez.',
+        store_title: 'Minden App Kereső (Winget Áruház)',
+        store_desc: 'Keress és telepíts szinte bármilyen Windows programot (10 000+ csomag a Winget és Microsoft Store katalógusból).',
+        store_ready: '10 000+ app',
+        store_placeholder: 'Keress bármilyen programra (pl. Blender, Telegram, Minecraft, Rufus)...',
+        btn_search: 'Keresés',
+        store_searching: 'Keresés a Winget katalógusban...',
+        store_no_results: 'Nem található ilyen csomag. Próbálj rövidebb vagy angol keresőszót.',
+        store_results_count: 'találat',
+        help_winget_store: 'Úgy működik, mint a UniGetUI / WingetUI: a teljes hivatalos Windows csomagkezelő (winget + Microsoft Store) adatbázisában keres, így szinte bármilyen programot 1 kattintással felrakhatsz vagy törölhetsz.',
+        nav_games: 'Játékok',
+        games_title: 'Játékindító (Games)',
+        games_subtitle: 'Automatikusan érzékeli a telepített Steam, Epic, Ubisoft, GOG, EA, Battle.net és Riot játékokat, és saját .exe játékot is hozzáadhatsz.',
+        btn_rescan_games: 'Újraszkennelés',
+        btn_add_game: '+ Játék hozzáadása',
+        flt_all: 'Összes',
+        flt_custom: 'Saját',
+        flt_other: 'EA / B.net',
+        game_search_placeholder: 'Játék keresése...',
+        btn_play: 'Indítás',
+        btn_edit: 'Szerkesztés',
+        btn_delete: 'Törlés',
+        games_scanning: 'Telepített játékok keresése...',
+        games_empty: 'Nem található játék ebben a kategóriában. Kattints a "+ Játék hozzáadása" gombra bármelyik .exe felvételéhez.',
+        gm_add_title: 'Saját játék hozzáadása',
+        gm_edit_title: 'Saját játék szerkesztése',
+        gm_name_lbl: 'Játék neve',
+        gm_exe_lbl: 'Indítófájl (.exe)',
+        gm_args_lbl: 'Indítási paraméterek (opcionális)',
+        btn_browse: 'Tallózás',
+        btn_cancel: 'Mégse',
+        btn_save: 'Mentés',
+        help_games: 'Automatikusan megkeresi a gépeden a Steam, Epic Games, Ubisoft Connect, GOG, EA App, Battle.net és Riot játékokat, hogy 1 kattintással elindíthasd őket. Emellett bármilyen saját .exe játékot felvehetsz, átnevezhetsz és elindíthatsz.'
       }
     };
 
@@ -1765,6 +2165,11 @@
 
       const searchEl = document.getElementById('app-search');
       if (searchEl) searchEl.placeholder = t('search_placeholder');
+      const storeEl = document.getElementById('winget-store-input');
+      if (storeEl) storeEl.placeholder = t('store_placeholder');
+      const gameSearchEl = document.getElementById('game-search');
+      if (gameSearchEl) gameSearchEl.placeholder = t('game_search_placeholder');
+      renderGamesGrid();
       renderAppLibrary();
       renderSetupPresets();
       if (lastEnv) renderEnv(lastEnv);
@@ -1784,6 +2189,7 @@
         document.querySelectorAll('.nav-btn[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
         document.querySelectorAll('.view-pane').forEach((v) => v.classList.toggle('active', v.id === 'view-' + target));
         if (target === 'system') { refreshTempStats(); refreshPrefetchStats(); }
+        if (target === 'games' && !gamesLoadedOnce) { scanGamesLibrary(); }
       });
     });
 
@@ -1923,6 +2329,7 @@
       const btnNI = document.getElementById('btn-ninite-install');
       if (btnNI) btnNI.disabled = busy || selectedAppIds.size === 0;
       document.querySelectorAll('.preset-install-btn').forEach((el) => { el.disabled = busy; });
+      document.querySelectorAll('.store-action-btn').forEach((el) => { el.disabled = busy; });
       if (busy) {
         consoleDot.className = 'dot warn';
         consoleStatusText.textContent = label || t('console_running');
@@ -2157,6 +2564,127 @@
       appSearchInput.addEventListener('input', renderAppLibrary);
     }
 
+    /* ================= UNIVERSAL WINGET STORE SEARCH ================= */
+    const storeInput = document.getElementById('winget-store-input');
+    const btnWingetSearch = document.getElementById('btn-winget-search');
+    const storeResultsEl = document.getElementById('winget-store-results');
+    const storeStatusChip = document.getElementById('store-status-chip');
+    let isSearchingStore = false;
+
+    function renderStoreResults(results) {
+      storeResultsEl.innerHTML = '';
+      if (!results || results.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'store-empty';
+        empty.textContent = t('store_no_results');
+        storeResultsEl.appendChild(empty);
+        return;
+      }
+
+      results.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'store-row';
+
+        const meta = document.createElement('div');
+        meta.className = 'store-meta';
+
+        const nameLine = document.createElement('div');
+        nameLine.className = 'store-name-line';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'store-name';
+        nameSpan.textContent = item.name;
+
+        const verBadge = document.createElement('span');
+        verBadge.className = 'store-badge';
+        verBadge.textContent = item.version;
+
+        const srcBadge = document.createElement('span');
+        srcBadge.className = 'store-badge';
+        srcBadge.textContent = item.source;
+
+        nameLine.appendChild(nameSpan);
+        nameLine.appendChild(verBadge);
+        nameLine.appendChild(srcBadge);
+
+        const idDiv = document.createElement('div');
+        idDiv.className = 'store-id';
+        idDiv.textContent = item.id;
+        idDiv.title = item.id;
+
+        meta.appendChild(nameLine);
+        meta.appendChild(idDiv);
+
+        const btns = document.createElement('div');
+        btns.className = 'app-btns';
+
+        const btnInst = document.createElement('button');
+        btnInst.type = 'button';
+        btnInst.className = 'btn btn-primary btn-sm store-action-btn';
+        btnInst.textContent = t('btn_install');
+        btnInst.disabled = isRunning;
+        btnInst.addEventListener('click', async () => {
+          if (isRunning) return;
+          const res = await window.velt.wingetApp('install', item.id);
+          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+        });
+
+        const btnUninst = document.createElement('button');
+        btnUninst.type = 'button';
+        btnUninst.className = 'btn btn-danger btn-sm store-action-btn';
+        btnUninst.textContent = t('btn_uninstall');
+        btnUninst.disabled = isRunning;
+        btnUninst.addEventListener('click', async () => {
+          if (isRunning) return;
+          const res = await window.velt.wingetApp('uninstall', item.id);
+          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+        });
+
+        btns.appendChild(btnInst);
+        btns.appendChild(btnUninst);
+
+        row.appendChild(meta);
+        row.appendChild(btns);
+        storeResultsEl.appendChild(row);
+      });
+    }
+
+    async function runUniversalStoreSearch(customQuery = null) {
+      if (isSearchingStore) return;
+      const q = (customQuery !== null ? customQuery : storeInput.value).trim();
+      if (customQuery !== null) storeInput.value = q;
+      if (q.length < 2) return;
+
+      isSearchingStore = true;
+      btnWingetSearch.disabled = true;
+      storeStatusChip.textContent = '...';
+      storeResultsEl.innerHTML = `<div class="store-empty">${t('store_searching')}</div>`;
+
+      const res = await window.velt.wingetSearch(q);
+      isSearchingStore = false;
+      btnWingetSearch.disabled = false;
+
+      if (!res || !res.ok) {
+        storeStatusChip.textContent = 'Error';
+        storeResultsEl.innerHTML = `<div class="store-empty" style="color:var(--red);">${(res && res.error) || 'Search failed.'}</div>`;
+        return;
+      }
+
+      storeStatusChip.textContent = `${res.results.length} ${t('store_results_count')}`;
+      renderStoreResults(res.results);
+    }
+
+    if (btnWingetSearch && storeInput) {
+      btnWingetSearch.addEventListener('click', () => runUniversalStoreSearch());
+      storeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') runUniversalStoreSearch();
+      });
+    }
+
+    document.querySelectorAll('#store-quick-chips .store-chip').forEach((chip) => {
+      chip.addEventListener('click', () => runUniversalStoreSearch(chip.dataset.q));
+    });
+
     /* ================= QUICK SETUP PRESETS & SYSTEM SHORTCUTS ================= */
     let setupPresets = [];
     const setupPresetsGrid = document.getElementById('setup-presets-grid');
@@ -2213,6 +2741,219 @@
         setupPresetsGrid.appendChild(card);
       });
     }
+
+    /* ================= GAMES LAUNCHER & CUSTOM GAMES ================= */
+    let allGames = [];
+    let gamesLoadedOnce = false;
+    let activeGameFilter = 'all';
+    let editingCustomGameId = null;
+
+    const gamesGridEl = document.getElementById('games-grid');
+    const gameSearchInput = document.getElementById('game-search');
+    const btnGamesRescan = document.getElementById('btn-games-rescan');
+    const btnGamesAdd = document.getElementById('btn-games-add');
+    const gameModalOverlay = document.getElementById('game-modal-overlay');
+    const gmTitle = document.getElementById('gm-title');
+    const gmName = document.getElementById('gm-name');
+    const gmExe = document.getElementById('gm-exe');
+    const gmArgs = document.getElementById('gm-args');
+    const gmBrowse = document.getElementById('gm-browse');
+    const gmCancel = document.getElementById('gm-cancel');
+    const gmSave = document.getElementById('gm-save');
+
+    function openGameModal(existingGame = null) {
+      if (existingGame) {
+        editingCustomGameId = existingGame.id;
+        gmTitle.textContent = t('gm_edit_title');
+        gmName.value = existingGame.name || '';
+        gmExe.value = existingGame.exePath || '';
+        gmArgs.value = existingGame.args || '';
+      } else {
+        editingCustomGameId = null;
+        gmTitle.textContent = t('gm_add_title');
+        gmName.value = '';
+        gmExe.value = '';
+        gmArgs.value = '';
+      }
+      gameModalOverlay.classList.add('active');
+      setTimeout(() => gmName.focus(), 50);
+    }
+
+    function closeGameModal() {
+      gameModalOverlay.classList.remove('active');
+      editingCustomGameId = null;
+    }
+
+    if (btnGamesAdd) btnGamesAdd.addEventListener('click', () => openGameModal(null));
+    if (gmCancel) gmCancel.addEventListener('click', closeGameModal);
+    if (gameModalOverlay) {
+      gameModalOverlay.addEventListener('click', (e) => {
+        if (e.target === gameModalOverlay) closeGameModal();
+      });
+    }
+
+    if (gmBrowse) {
+      gmBrowse.addEventListener('click', async () => {
+        const res = await window.velt.games.pickExe();
+        if (res && res.ok && res.exePath) {
+          gmExe.value = res.exePath;
+          if (!gmName.value.trim() && res.suggestedName) {
+            gmName.value = res.suggestedName;
+          }
+        }
+      });
+    }
+
+    if (gmSave) {
+      gmSave.addEventListener('click', async () => {
+        const name = gmName.value.trim();
+        const exePath = gmExe.value.trim();
+        const args = gmArgs.value.trim();
+        if (!name || !exePath) return;
+
+        let res;
+        if (editingCustomGameId) {
+          res = await window.velt.games.updateCustom({ id: editingCustomGameId, name, exePath, args });
+        } else {
+          res = await window.velt.games.addCustom({ name, exePath, args });
+        }
+
+        if (res && res.ok) {
+          closeGameModal();
+          await scanGamesLibrary();
+        } else if (res && res.error) {
+          appendLog(res.error, 'stderr');
+        }
+      });
+    }
+
+    function renderGamesGrid() {
+      if (!gamesGridEl) return;
+      const q = (gameSearchInput ? gameSearchInput.value : '').trim().toLowerCase();
+      gamesGridEl.innerHTML = '';
+
+      const filtered = allGames.filter((g) => {
+        if (activeGameFilter === 'other') {
+          if (g.platform !== 'ea' && g.platform !== 'battlenet') return false;
+        } else if (activeGameFilter !== 'all' && g.platform !== activeGameFilter) {
+          return false;
+        }
+        if (q && !g.name.toLowerCase().includes(q) && !(g.platformLabel || '').toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'store-empty';
+        empty.style.gridColumn = '1 / -1';
+        empty.textContent = t('games_empty');
+        gamesGridEl.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((game) => {
+        const card = document.createElement('div');
+        card.className = 'game-card';
+
+        const meta = document.createElement('div');
+        meta.className = 'game-meta';
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'game-title-row';
+
+        const badge = document.createElement('span');
+        badge.className = `plat-badge plat-${game.platform || 'custom'}`;
+        badge.textContent = game.platformLabel || game.platform || 'Game';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'game-name';
+        nameEl.textContent = game.name;
+        nameEl.title = game.name;
+
+        titleRow.appendChild(badge);
+        titleRow.appendChild(nameEl);
+
+        const pathEl = document.createElement('div');
+        pathEl.className = 'game-path';
+        pathEl.textContent = game.exePath || game.installDir || game.launchUri || '';
+        pathEl.title = pathEl.textContent;
+
+        meta.appendChild(titleRow);
+        meta.appendChild(pathEl);
+
+        const btns = document.createElement('div');
+        btns.className = 'game-btns';
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'btn btn-primary btn-sm';
+        playBtn.textContent = t('btn_play');
+        playBtn.addEventListener('click', async () => {
+          const res = await window.velt.games.launch(game);
+          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+        });
+        btns.appendChild(playBtn);
+
+        if (game.installDir) {
+          const folderBtn = document.createElement('button');
+          folderBtn.type = 'button';
+          folderBtn.className = 'btn btn-sm';
+          folderBtn.title = t('btn_open_folder');
+          folderBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+          folderBtn.addEventListener('click', () => window.velt.games.openFolder(game.installDir));
+          btns.appendChild(folderBtn);
+        }
+
+        if (game.platform === 'custom') {
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn btn-sm';
+          editBtn.textContent = t('btn_edit');
+          editBtn.addEventListener('click', () => openGameModal(game));
+          btns.appendChild(editBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-danger btn-sm';
+          delBtn.textContent = t('btn_delete');
+          delBtn.addEventListener('click', async () => {
+            await window.velt.games.removeCustom(game.id);
+            await scanGamesLibrary();
+          });
+          btns.appendChild(delBtn);
+        }
+
+        card.appendChild(meta);
+        card.appendChild(btns);
+        gamesGridEl.appendChild(card);
+      });
+    }
+
+    async function scanGamesLibrary() {
+      if (!gamesGridEl) return;
+      gamesLoadedOnce = true;
+      if (btnGamesRescan) btnGamesRescan.disabled = true;
+      gamesGridEl.innerHTML = `<div class="store-empty" style="grid-column:1 / -1;">${t('games_scanning')}</div>`;
+      const res = await window.velt.games.scan();
+      if (btnGamesRescan) btnGamesRescan.disabled = false;
+      if (res && res.ok && Array.isArray(res.games)) {
+        allGames = res.games;
+      }
+      renderGamesGrid();
+    }
+
+    if (btnGamesRescan) btnGamesRescan.addEventListener('click', scanGamesLibrary);
+    if (gameSearchInput) gameSearchInput.addEventListener('input', renderGamesGrid);
+
+    document.querySelectorAll('#game-filters .game-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeGameFilter = btn.dataset.filter;
+        document.querySelectorAll('#game-filters .game-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderGamesGrid();
+      });
+    });
 
     /* ================= SMART FLOATING HELP POPOVER (`?`) ================= */
     const helpPopover = document.getElementById('help-popover');

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -184,6 +184,10 @@ const ACTIONS = {
   },
   sys_reboot_uefi: {
     command: 'shutdown /r /fw /t 3 /c "Velt: Rebooting to UEFI/BIOS..."',
+    autoAnswer: null
+  },
+  sys_stop_pc: {
+    command: 'shutdown /s /f /t 0 /c "Velt: Stopping PC..."',
     autoAnswer: null
   },
 
@@ -961,6 +965,331 @@ app.on('second-instance', () => {
   }
 });
 
+
+/* ================= GAME LAUNCHER & AUTO-DETECTOR ================= */
+function getCustomGamesPath() {
+  return path.join(app.getPath('userData'), 'custom-games.json');
+}
+
+function loadCustomGames() {
+  try {
+    const p = getCustomGamesPath();
+    if (!fs.existsSync(p)) return [];
+    const raw = fs.readFileSync(p, 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomGames(list) {
+  const p = getCustomGamesPath();
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, JSON.stringify(list, null, 2), 'utf8');
+}
+
+async function detectSteamGames() {
+  const games = [];
+  const seenIds = new Set();
+  const steamRoots = new Set();
+
+  const candidates = [
+    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Steam'),
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Steam')
+  ];
+
+  // Also check Windows Registry for custom Steam install path
+  try {
+    const reg = await runPowerShellQuick('(Get-ItemProperty -Path "HKCU:\\Software\\Valve\\Steam" -ErrorAction SilentlyContinue).SteamPath', 3000);
+    if (reg.ok && reg.stdout) {
+      candidates.push(reg.stdout.replace(/\//g, '\\'));
+    }
+  } catch {}
+
+  for (const c of candidates) {
+    if (c && fs.existsSync(c)) steamRoots.add(path.resolve(c));
+  }
+
+  const libraryFolders = new Set();
+  for (const root of steamRoots) {
+    libraryFolders.add(root);
+    const vdfPath = path.join(root, 'steamapps', 'libraryfolders.vdf');
+    if (fs.existsSync(vdfPath)) {
+      try {
+        const content = fs.readFileSync(vdfPath, 'utf8');
+        const matches = content.matchAll(/"path"\s+"([^"]+)"/gi);
+        for (const m of matches) {
+          const libPath = m[1].replace(/\\\\/g, '\\');
+          if (fs.existsSync(libPath)) libraryFolders.add(path.resolve(libPath));
+        }
+      } catch {}
+    }
+  }
+
+  const ignoreSteamIds = new Set(['228980', '1070560', '1391110', '1628350', '1493710']); // Redistributables / Proton
+
+  for (const lib of libraryFolders) {
+    const appsDir = path.join(lib, 'steamapps');
+    if (!fs.existsSync(appsDir)) continue;
+    let files = [];
+    try {
+      files = fs.readdirSync(appsDir).filter((f) => /^appmanifest_\d+\.acf$/i.test(f));
+    } catch { continue; }
+
+    for (const file of files) {
+      try {
+        const raw = fs.readFileSync(path.join(appsDir, file), 'utf8');
+        const appidMatch = raw.match(/"appid"\s+"(\d+)"/i);
+        const nameMatch = raw.match(/"name"\s+"([^"]+)"/i);
+        const dirMatch = raw.match(/"installdir"\s+"([^"]+)"/i);
+        if (!appidMatch || !nameMatch) continue;
+
+        const appid = appidMatch[1];
+        const name = nameMatch[1].trim();
+        if (seenIds.has(appid) || ignoreSteamIds.has(appid)) continue;
+        if (/^(Proton |Steam Linux Runtime|Steamworks Common)/i.test(name)) continue;
+
+        seenIds.add(appid);
+        const installDir = dirMatch ? path.join(appsDir, 'common', dirMatch[1]) : appsDir;
+        games.push({
+          id: `steam_${appid}`,
+          name,
+          platform: 'steam',
+          platformLabel: 'Steam',
+          launchUri: `steam://rungameid/${appid}`,
+          installDir: fs.existsSync(installDir) ? installDir : appsDir
+        });
+      } catch {}
+    }
+  }
+
+  return games;
+}
+
+function detectEpicGames() {
+  const games = [];
+  const seen = new Set();
+  const manifestsDir = path.join(
+    process.env.ProgramData || 'C:\\ProgramData',
+    'Epic', 'EpicGamesLauncher', 'Data', 'Manifests'
+  );
+  if (!fs.existsSync(manifestsDir)) return games;
+
+  let files = [];
+  try {
+    files = fs.readdirSync(manifestsDir).filter((f) => f.toLowerCase().endsWith('.item'));
+  } catch {
+    return games;
+  }
+
+  for (const file of files) {
+    try {
+      const raw = fs.readFileSync(path.join(manifestsDir, file), 'utf8').replace(/^\uFEFF/, '');
+      const data = JSON.parse(raw);
+      if (!data || !data.DisplayName || !data.AppName) continue;
+      if (data.bIsIncompleteInstall) continue;
+      if (data.MainGameAppName && data.MainGameAppName !== data.AppName) continue; // skip DLCs
+
+      const key = `${data.CatalogNamespace}:${data.CatalogItemId}:${data.AppName}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const launchUri = `com.epicgames.launcher://apps/${encodeURIComponent(data.CatalogNamespace || '')}%3A${encodeURIComponent(data.CatalogItemId || '')}%3A${encodeURIComponent(data.AppName)}?action=launch&silent=true`;
+      games.push({
+        id: `epic_${data.AppName}`,
+        name: String(data.DisplayName).trim(),
+        platform: 'epic',
+        platformLabel: 'Epic Games',
+        launchUri,
+        installDir: data.InstallLocation || ''
+      });
+    } catch {}
+  }
+
+  return games;
+}
+
+async function detectRegistryLauncherGames() {
+  const games = [];
+  const psScript = `
+$res = @()
+
+# Ubisoft Connect
+$ubiPaths = @("HKLM:\\SOFTWARE\\WOW6432Node\\Ubisoft\\Launcher\\Installs\\*", "HKLM:\\SOFTWARE\\Ubisoft\\Launcher\\Installs\\*")
+foreach ($p in $ubiPaths) {
+  Get-ItemProperty -Path $p -ErrorAction SilentlyContinue | ForEach-Object {
+    if ($_.InstallDir) {
+      $id = $_.PSChildName
+      $folderName = Split-Path ($_.InstallDir.TrimEnd('\\','/')) -Leaf
+      $res += [PSCustomObject]@{ platform='ubisoft'; id=$id; name=$folderName; dir=$_.InstallDir; exe=''; uri="uplay://launch/$id/0" }
+    }
+  }
+}
+
+# GOG Galaxy
+Get-ItemProperty -Path "HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\*" -ErrorAction SilentlyContinue | ForEach-Object {
+  if ($_.gameName -and $_.exe) {
+    $res += [PSCustomObject]@{ platform='gog'; id=$_.gameID; name=$_.gameName; dir=$_.path; exe=$_.exe; uri='' }
+  }
+}
+
+# EA App / Blizzard (from Uninstall registry)
+$uninst = @("HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*", "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*")
+foreach ($u in $uninst) {
+  Get-ItemProperty -Path $u -ErrorAction SilentlyContinue | ForEach-Object {
+    if ($_.DisplayName -and $_.InstallLocation) {
+      if ($_.Publisher -match "Blizzard Entertainment" -and $_.DisplayName -notmatch "Battle\\.net") {
+        $res += [PSCustomObject]@{ platform='battlenet'; id=$_.PSChildName; name=$_.DisplayName; dir=$_.InstallLocation; exe=''; uri='battlenet://' }
+      } elseif ($_.Publisher -match "Electronic Arts" -and $_.DisplayName -notmatch "^EA app$|^Origin$") {
+        $res += [PSCustomObject]@{ platform='ea'; id=$_.PSChildName; name=$_.DisplayName; dir=$_.InstallLocation; exe=''; uri='origin2://game/launch' }
+      }
+    }
+  }
+}
+
+$res | ConvertTo-Json -Compress
+`;
+
+  try {
+    const out = await runPowerShellQuick(psScript, 6000);
+    if (!out.ok || !out.stdout) return games;
+    const parsed = JSON.parse(out.stdout);
+    const arr = Array.isArray(parsed) ? parsed : [parsed];
+    const seen = new Set();
+
+    for (const item of arr) {
+      if (!item || !item.name) continue;
+      const key = `${item.platform}_${item.id || item.name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const labels = { ubisoft: 'Ubisoft', gog: 'GOG', battlenet: 'Battle.net', ea: 'EA App' };
+      games.push({
+        id: key,
+        name: String(item.name).trim(),
+        platform: item.platform,
+        platformLabel: labels[item.platform] || item.platform,
+        launchUri: item.uri || '',
+        exePath: item.exe || '',
+        installDir: item.dir || ''
+      });
+    }
+  } catch {}
+
+  return games;
+}
+
+function detectRiotGames() {
+  const games = [];
+  const riotInstallsPath = path.join(process.env.ProgramData || 'C:\\ProgramData', 'Riot Games', 'RiotClientInstalls.json');
+  if (!fs.existsSync(riotInstallsPath)) return games;
+
+  let riotClientExe = '';
+  try {
+    const data = JSON.parse(fs.readFileSync(riotInstallsPath, 'utf8'));
+    riotClientExe = data.rc_live || data.rc_default || '';
+  } catch {
+    return games;
+  }
+  if (!riotClientExe || !fs.existsSync(riotClientExe)) return games;
+
+  const metaDir = path.join(process.env.ProgramData || 'C:\\ProgramData', 'Riot Games', 'Metadata');
+  const known = [
+    { key: 'valorant.live', product: 'valorant', name: 'VALORANT' },
+    { key: 'league_of_legends.live', product: 'league_of_legends', name: 'League of Legends' }
+  ];
+
+  for (const k of known) {
+    if (fs.existsSync(path.join(metaDir, k.key))) {
+      games.push({
+        id: `riot_${k.product}`,
+        name: k.name,
+        platform: 'riot',
+        platformLabel: 'Riot Games',
+        exePath: riotClientExe,
+        args: `--launch-product=${k.product} --launch-patchline=live`,
+        installDir: path.dirname(riotClientExe)
+      });
+    }
+  }
+
+  return games;
+}
+
+async function scanAllGames() {
+  const [steam, regGames] = await Promise.all([
+    detectSteamGames(),
+    detectRegistryLauncherGames()
+  ]);
+  const epic = detectEpicGames();
+  const riot = detectRiotGames();
+  const custom = loadCustomGames().map((g) => ({
+    ...g,
+    platform: 'custom',
+    platformLabel: 'Custom'
+  }));
+
+  const all = [...custom, ...steam, ...epic, ...regGames, ...riot];
+  all.sort((a, b) => {
+    if (a.platform === 'custom' && b.platform !== 'custom') return -1;
+    if (a.platform !== 'custom' && b.platform === 'custom') return 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  return { ok: true, games: all };
+}
+
+function splitArgs(argStr) {
+  if (!argStr || typeof argStr !== 'string') return [];
+  const matches = argStr.match(/(?:[^\s"]+|"[^"]*")+/g) || [];
+  return matches.map((m) => m.replace(/^"|"$/g, ''));
+}
+
+async function launchGame(game) {
+  if (!game || typeof game !== 'object') {
+    return { ok: false, error: 'Invalid game data.' };
+  }
+
+  // 1. Direct EXE launch (Custom, GOG, Riot)
+  if (game.exePath) {
+    if (!fs.existsSync(game.exePath)) {
+      return { ok: false, error: `Executable not found: ${game.exePath}` };
+    }
+    try {
+      const argList = splitArgs(game.args || '');
+      if (argList.length > 0) {
+        const child = spawn(game.exePath, argList, {
+          cwd: path.dirname(game.exePath),
+          detached: true,
+          stdio: 'ignore'
+        });
+        child.unref();
+      } else {
+        const err = await shell.openPath(game.exePath);
+        if (err) return { ok: false, error: err };
+      }
+      sendToUI('runner-output', { stream: 'ok', text: `Launched game: ${game.name}` });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Failed to launch executable.' };
+    }
+  }
+
+  // 2. Launcher URI (Steam, Epic, Ubisoft, EA, Battle.net)
+  if (game.launchUri) {
+    try {
+      await shell.openExternal(game.launchUri);
+      sendToUI('runner-output', { stream: 'ok', text: `Launched via ${game.platformLabel || 'launcher'}: ${game.name}` });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Failed to open game launcher URI.' };
+    }
+  }
+
+  return { ok: false, error: 'No launch method available for this game.' };
+}
+
 /* ================= IPC ================= */
 ipcMain.on('win-minimize', () => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
@@ -986,6 +1315,83 @@ ipcMain.handle('winget-app', (_, { mode, id }) => runWingetApp(mode, id));
 ipcMain.handle('winget-batch', (_, ids) => runWingetBatch(ids));
 ipcMain.handle('winget-search', (_, query) => searchWingetCatalog(query));
 ipcMain.handle('cancel-action', () => cancelActiveAction());
+
+ipcMain.handle('games-scan', () => scanAllGames());
+
+ipcMain.handle('games-pick-exe', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'Select Game Executable',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Executables', extensions: ['exe', 'lnk', 'bat'] },
+      { name: 'All Files', extensions: ['*'] }
+    ]
+  });
+  if (res.canceled || !res.filePaths || !res.filePaths[0]) {
+    return { ok: false, canceled: true };
+  }
+  const exePath = res.filePaths[0];
+  const suggestedName = path.basename(exePath, path.extname(exePath));
+  return { ok: true, exePath, suggestedName };
+});
+
+ipcMain.handle('games-add-custom', (_, payload) => {
+  const name = String((payload && payload.name) || '').trim();
+  const exePath = String((payload && payload.exePath) || '').trim();
+  const args = String((payload && payload.args) || '').trim();
+  if (!name || !exePath) return { ok: false, error: 'Name and executable path are required.' };
+
+  const list = loadCustomGames();
+  const entry = {
+    id: `custom_${Date.now()}`,
+    name,
+    exePath,
+    args,
+    installDir: path.dirname(exePath),
+    addedAt: new Date().toISOString()
+  };
+  list.push(entry);
+  saveCustomGames(list);
+  return { ok: true, game: entry };
+});
+
+ipcMain.handle('games-update-custom', (_, payload) => {
+  const id = String((payload && payload.id) || '');
+  const name = String((payload && payload.name) || '').trim();
+  const exePath = String((payload && payload.exePath) || '').trim();
+  const args = String((payload && payload.args) || '').trim();
+  if (!id || !name || !exePath) return { ok: false, error: 'Missing required fields.' };
+
+  const list = loadCustomGames();
+  const idx = list.findIndex((g) => g.id === id);
+  if (idx === -1) return { ok: false, error: 'Game not found.' };
+
+  list[idx] = {
+    ...list[idx],
+    name,
+    exePath,
+    args,
+    installDir: path.dirname(exePath)
+  };
+  saveCustomGames(list);
+  return { ok: true, game: list[idx] };
+});
+
+ipcMain.handle('games-remove-custom', (_, id) => {
+  const list = loadCustomGames().filter((g) => g.id !== id);
+  saveCustomGames(list);
+  return { ok: true };
+});
+
+ipcMain.handle('games-launch', (_, game) => launchGame(game));
+
+ipcMain.handle('games-open-folder', (_, dirPath) => {
+  if (dirPath && fs.existsSync(dirPath)) {
+    shell.openPath(dirPath);
+    return { ok: true };
+  }
+  return { ok: false, error: 'Folder not found.' };
+});
 
 ipcMain.handle('app-check-update', () => checkForUpdates(true));
 ipcMain.handle('app-install-update', () => downloadAndInstallUpdate());

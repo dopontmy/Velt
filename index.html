@@ -572,6 +572,111 @@
 
 
 
+
+    /* UNIVERSAL WINGET STORE SEARCH */
+    .store-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .store-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 11px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .store-input:focus { border-color: var(--border-strong); }
+
+    .store-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .store-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+    .store-chip:hover {
+      background: var(--surface-2);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .store-results {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .store-row {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .store-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .store-name-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .store-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .store-badge {
+      font-size: 10px;
+      font-family: Consolas, monospace;
+      color: var(--text-3);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .store-id {
+      font-size: 11px;
+      font-family: Consolas, monospace;
+      color: var(--text-3);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .store-empty {
+      font-size: 12px;
+      color: var(--text-3);
+      padding: 10px 4px;
+    }
+
     /* FIRST-TIME SETUP PRESET CARDS */
     .preset-grid {
       display: grid;
@@ -1184,6 +1289,35 @@
             <input type="text" class="search-input" id="app-search" placeholder="Search apps..." />
           </div>
 
+          <!-- UNIVERSAL WINGET STORE SEARCH (10,000+ APPS) -->
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title title-with-help"><span data-i18n="store_title">Universal App Store (Winget Search)</span><span class="help-q" data-help="help_winget_store">?</span></div>
+                <div class="panel-desc" data-i18n="store_desc">Search and install almost any Windows app (10,000+ packages from Winget &amp; Microsoft Store).</div>
+              </div>
+              <span class="chip" id="store-status-chip" data-i18n="store_ready">10,000+ apps</span>
+            </div>
+
+            <div class="store-bar">
+              <input type="text" class="store-input" id="winget-store-input" placeholder="Search any app (e.g. Blender, Telegram, Minecraft, Rufus)..." />
+              <button type="button" class="btn btn-primary" id="btn-winget-search" data-i18n="btn_search">Search</button>
+            </div>
+
+            <div class="store-chips" id="store-quick-chips">
+              <button type="button" class="store-chip" data-q="Blender">Blender</button>
+              <button type="button" class="store-chip" data-q="Telegram">Telegram</button>
+              <button type="button" class="store-chip" data-q="WhatsApp">WhatsApp</button>
+              <button type="button" class="store-chip" data-q="Minecraft">Minecraft</button>
+              <button type="button" class="store-chip" data-q="Rufus">Rufus</button>
+              <button type="button" class="store-chip" data-q="AnyDesk">AnyDesk</button>
+              <button type="button" class="store-chip" data-q="ShareX">ShareX</button>
+              <button type="button" class="store-chip" data-q="MSI Afterburner">MSI Afterburner</button>
+            </div>
+
+            <div class="store-results" id="winget-store-results"></div>
+          </div>
+
           <div class="panel">
             <div class="panel-row">
               <div>
@@ -1563,7 +1697,16 @@
         help_sfc: 'Runs Windows System File Checker (sfc /scannow) to detect and repair corrupted Windows system files (requires Administrator).',
         help_cleanmgr: 'Opens the built-in Windows Disk Cleanup utility to remove old Windows Update files and system caches.',
         help_startup: 'Opens Windows Startup Apps settings so you can disable slow background apps and speed up PC boot time.',
-        help_winapps: 'Opens Windows Installed Apps settings for managing or uninstalling any program on your PC.'
+        help_winapps: 'Opens Windows Installed Apps settings for managing or uninstalling any program on your PC.',
+        store_title: 'Universal App Store (Winget Search)',
+        store_desc: 'Search and install almost any Windows app (10,000+ packages from Winget & Microsoft Store).',
+        store_ready: '10,000+ apps',
+        store_placeholder: 'Search any app (e.g. Blender, Telegram, Minecraft, Rufus)...',
+        btn_search: 'Search',
+        store_searching: 'Searching Winget catalog...',
+        store_no_results: 'No matching packages found. Try a shorter or different keyword.',
+        store_results_count: 'results',
+        help_winget_store: 'Works like UniGetUI / WingetUI: searches the entire official Windows Package Manager (winget + Microsoft Store) catalog so you can install or uninstall virtually any Windows app with one click.'
       },
       hu: {
         nav_tools: 'Eszközök',
@@ -1719,7 +1862,16 @@
         help_sfc: 'Lefuttatja a Windows System File Checker (sfc /scannow) vizsgálatot a sérült rendszerfájlok javításához (Rendszergazdai jog kell).',
         help_cleanmgr: 'Megnyitja a beépített Windows Lemezkarbantartót (pl. régi Windows Update fájlok törléséhez).',
         help_startup: 'Megnyitja a Windows Indítópult beállításait, ahol kikapcsolhatod a gép indulását lassító programokat.',
-        help_winapps: 'Megnyitja a Windows Telepített alkalmazások listáját bármelyik program gyors kezeléséhez.'
+        help_winapps: 'Megnyitja a Windows Telepített alkalmazások listáját bármelyik program gyors kezeléséhez.',
+        store_title: 'Minden App Kereső (Winget Áruház)',
+        store_desc: 'Keress és telepíts szinte bármilyen Windows programot (10 000+ csomag a Winget és Microsoft Store katalógusból).',
+        store_ready: '10 000+ app',
+        store_placeholder: 'Keress bármilyen programra (pl. Blender, Telegram, Minecraft, Rufus)...',
+        btn_search: 'Keresés',
+        store_searching: 'Keresés a Winget katalógusban...',
+        store_no_results: 'Nem található ilyen csomag. Próbálj rövidebb vagy angol keresőszót.',
+        store_results_count: 'találat',
+        help_winget_store: 'Úgy működik, mint a UniGetUI / WingetUI: a teljes hivatalos Windows csomagkezelő (winget + Microsoft Store) adatbázisában keres, így szinte bármilyen programot 1 kattintással felrakhatsz vagy törölhetsz.'
       }
     };
 
@@ -1765,6 +1917,8 @@
 
       const searchEl = document.getElementById('app-search');
       if (searchEl) searchEl.placeholder = t('search_placeholder');
+      const storeEl = document.getElementById('winget-store-input');
+      if (storeEl) storeEl.placeholder = t('store_placeholder');
       renderAppLibrary();
       renderSetupPresets();
       if (lastEnv) renderEnv(lastEnv);
@@ -1923,6 +2077,7 @@
       const btnNI = document.getElementById('btn-ninite-install');
       if (btnNI) btnNI.disabled = busy || selectedAppIds.size === 0;
       document.querySelectorAll('.preset-install-btn').forEach((el) => { el.disabled = busy; });
+      document.querySelectorAll('.store-action-btn').forEach((el) => { el.disabled = busy; });
       if (busy) {
         consoleDot.className = 'dot warn';
         consoleStatusText.textContent = label || t('console_running');
@@ -2156,6 +2311,127 @@
     if (appSearchInput) {
       appSearchInput.addEventListener('input', renderAppLibrary);
     }
+
+    /* ================= UNIVERSAL WINGET STORE SEARCH ================= */
+    const storeInput = document.getElementById('winget-store-input');
+    const btnWingetSearch = document.getElementById('btn-winget-search');
+    const storeResultsEl = document.getElementById('winget-store-results');
+    const storeStatusChip = document.getElementById('store-status-chip');
+    let isSearchingStore = false;
+
+    function renderStoreResults(results) {
+      storeResultsEl.innerHTML = '';
+      if (!results || results.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'store-empty';
+        empty.textContent = t('store_no_results');
+        storeResultsEl.appendChild(empty);
+        return;
+      }
+
+      results.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'store-row';
+
+        const meta = document.createElement('div');
+        meta.className = 'store-meta';
+
+        const nameLine = document.createElement('div');
+        nameLine.className = 'store-name-line';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'store-name';
+        nameSpan.textContent = item.name;
+
+        const verBadge = document.createElement('span');
+        verBadge.className = 'store-badge';
+        verBadge.textContent = item.version;
+
+        const srcBadge = document.createElement('span');
+        srcBadge.className = 'store-badge';
+        srcBadge.textContent = item.source;
+
+        nameLine.appendChild(nameSpan);
+        nameLine.appendChild(verBadge);
+        nameLine.appendChild(srcBadge);
+
+        const idDiv = document.createElement('div');
+        idDiv.className = 'store-id';
+        idDiv.textContent = item.id;
+        idDiv.title = item.id;
+
+        meta.appendChild(nameLine);
+        meta.appendChild(idDiv);
+
+        const btns = document.createElement('div');
+        btns.className = 'app-btns';
+
+        const btnInst = document.createElement('button');
+        btnInst.type = 'button';
+        btnInst.className = 'btn btn-primary btn-sm store-action-btn';
+        btnInst.textContent = t('btn_install');
+        btnInst.disabled = isRunning;
+        btnInst.addEventListener('click', async () => {
+          if (isRunning) return;
+          const res = await window.velt.wingetApp('install', item.id);
+          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+        });
+
+        const btnUninst = document.createElement('button');
+        btnUninst.type = 'button';
+        btnUninst.className = 'btn btn-danger btn-sm store-action-btn';
+        btnUninst.textContent = t('btn_uninstall');
+        btnUninst.disabled = isRunning;
+        btnUninst.addEventListener('click', async () => {
+          if (isRunning) return;
+          const res = await window.velt.wingetApp('uninstall', item.id);
+          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+        });
+
+        btns.appendChild(btnInst);
+        btns.appendChild(btnUninst);
+
+        row.appendChild(meta);
+        row.appendChild(btns);
+        storeResultsEl.appendChild(row);
+      });
+    }
+
+    async function runUniversalStoreSearch(customQuery = null) {
+      if (isSearchingStore) return;
+      const q = (customQuery !== null ? customQuery : storeInput.value).trim();
+      if (customQuery !== null) storeInput.value = q;
+      if (q.length < 2) return;
+
+      isSearchingStore = true;
+      btnWingetSearch.disabled = true;
+      storeStatusChip.textContent = '...';
+      storeResultsEl.innerHTML = `<div class="store-empty">${t('store_searching')}</div>`;
+
+      const res = await window.velt.wingetSearch(q);
+      isSearchingStore = false;
+      btnWingetSearch.disabled = false;
+
+      if (!res || !res.ok) {
+        storeStatusChip.textContent = 'Error';
+        storeResultsEl.innerHTML = `<div class="store-empty" style="color:var(--red);">${(res && res.error) || 'Search failed.'}</div>`;
+        return;
+      }
+
+      storeStatusChip.textContent = `${res.results.length} ${t('store_results_count')}`;
+      renderStoreResults(res.results);
+    }
+
+    if (btnWingetSearch && storeInput) {
+      btnWingetSearch.addEventListener('click', () => runUniversalStoreSearch());
+      storeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') runUniversalStoreSearch();
+      });
+    }
+
+    document.querySelectorAll('#store-quick-chips .store-chip').forEach((chip) => {
+      chip.addEventListener('click', () => runUniversalStoreSearch(chip.dataset.q));
+    });
 
     /* ================= QUICK SETUP PRESETS & SYSTEM SHORTCUTS ================= */
     let setupPresets = [];

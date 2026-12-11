@@ -516,9 +516,147 @@ function runStreamingAction(actionId) {
   return runRawPowerShellStreaming(action.command, actionId, action.autoAnswer);
 }
 
+const WINGET_ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9._+-]{1,120}$/;
+
+function isValidWingetId(id) {
+  return typeof id === 'string' && WINGET_ID_REGEX.test(id);
+}
+
+function parseWingetSearchOutput(rawOutput) {
+  const cleaned = stripAnsi(rawOutput || '');
+  const rawLines = cleaned.split(/\n/);
+  const lines = rawLines.map((line) => {
+    const parts = line.split('\r');
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (parts[i].trim().length > 0) return parts[i];
+    }
+    return '';
+  });
+
+  // Find the dashed separator line below the column headers (works in EN, HU, DE, any Windows language)
+  let sepIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*-{10,}\s*$/.test(lines[i])) {
+      sepIdx = i;
+      break;
+    }
+  }
+  if (sepIdx <= 0) return [];
+
+  const headerLine = lines[sepIdx - 1];
+  const colMatches = [...headerLine.matchAll(/\S+/g)];
+  const colStarts = colMatches.map((m) => m.index);
+
+  const results = [];
+  const seen = new Set();
+
+  for (let i = sepIdx + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line || !line.trim()) continue;
+    if (/^\s*-{5,}/.test(line)) continue;
+
+    let name = '';
+    let id = '';
+    let version = '';
+    let source = '';
+
+    if (colStarts.length >= 3) {
+      const s0 = colStarts[0];
+      const s1 = colStarts[1];
+      const s2 = colStarts[2];
+      const s3 = colStarts.length >= 4 ? colStarts[3] : line.length;
+      const sLast = colStarts.length >= 5 ? colStarts[4] : s3;
+
+      name = line.slice(s0, s1).trim();
+      id = line.slice(s1, s2).trim();
+      version = line.slice(s2, s3).trim();
+      if (colStarts.length >= 4) {
+        const tail = line.slice(sLast).trim();
+        const tailParts = tail.split(/\s+/);
+        source = tailParts[tailParts.length - 1] || '';
+      }
+    }
+
+    // Fallback when wide/truncated characters shift column offsets
+    if (!isValidWingetId(id)) {
+      const tokens = line.trim().split(/\s{2,}/);
+      if (tokens.length >= 2) {
+        const idIdx = tokens.findIndex((tok, idx) => idx > 0 && isValidWingetId(tok.trim()));
+        if (idIdx > 0) {
+          name = tokens.slice(0, idIdx).join(' ').trim();
+          id = tokens[idIdx].trim();
+          version = (tokens[idIdx + 1] || '').trim();
+          source = (tokens[tokens.length - 1] || '').trim();
+          if (source === version || source === id) source = '';
+        }
+      }
+    }
+
+    // Clean up truncated ellipsis from ID if winget truncated it
+    if (!name || !isValidWingetId(id) || seen.has(id)) continue;
+    seen.add(id);
+
+    results.push({
+      name,
+      id,
+      version: version || 'latest',
+      source: source || 'winget'
+    });
+
+    if (results.length >= 40) break;
+  }
+
+  return results;
+}
+
+function searchWingetCatalog(rawQuery) {
+  const cleanQuery = String(rawQuery || '')
+    .replace(/[^A-Za-z0-9 ._+#-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (cleanQuery.length < 2) {
+    return Promise.resolve({ ok: false, error: 'Enter at least 2 characters.', results: [] });
+  }
+
+  return new Promise((resolve) => {
+    const child = spawn(
+      'winget.exe',
+      ['search', cleanQuery, '--accept-source-agreements', '--disable-interactivity'],
+      { windowsHide: true }
+    );
+
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch {}
+      resolve({ ok: false, error: 'Search timed out.', results: [] });
+    }, 20000);
+
+    child.stdout.on('data', (d) => { stdout += d.toString('utf8'); });
+    child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
+
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      resolve({ ok: false, error: err.message || 'winget.exe not found.', results: [] });
+    });
+
+    child.on('close', () => {
+      clearTimeout(timer);
+      const parsed = parseWingetSearchOutput(stdout);
+      resolve({
+        ok: true,
+        query: cleanQuery,
+        results: parsed,
+        stderr: stripAnsi(stderr).trim()
+      });
+    });
+  });
+}
+
 function runWingetApp(mode, wingetId) {
-  if (!ALLOWED_WINGET_IDS.has(wingetId)) {
-    return { ok: false, error: 'App ID is not in the curated list.' };
+  if (!isValidWingetId(wingetId)) {
+    return { ok: false, error: 'Invalid package ID.' };
   }
   if (mode === 'install') {
     const cmd = `winget install --id ${wingetId} -e --accept-package-agreements --accept-source-agreements`;
@@ -535,7 +673,7 @@ function runWingetBatch(ids) {
   if (!Array.isArray(ids) || ids.length === 0) {
     return { ok: false, error: 'No apps selected.' };
   }
-  const validIds = ids.filter((id) => ALLOWED_WINGET_IDS.has(id));
+  const validIds = ids.filter((id) => isValidWingetId(id));
   if (validIds.length === 0) {
     return { ok: false, error: 'No valid apps selected.' };
   }
@@ -872,6 +1010,7 @@ ipcMain.handle('env-check', () => checkEnvironment());
 ipcMain.handle('run-action', (_, actionId) => runStreamingAction(actionId));
 ipcMain.handle('winget-app', (_, { mode, id }) => runWingetApp(mode, id));
 ipcMain.handle('winget-batch', (_, ids) => runWingetBatch(ids));
+ipcMain.handle('winget-search', (_, query) => searchWingetCatalog(query));
 ipcMain.handle('cancel-action', () => cancelActiveAction());
 
 ipcMain.handle('app-check-update', () => checkForUpdates(true));

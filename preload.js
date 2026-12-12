@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('velt', {
     close: () => ipcRenderer.send('win-close')
   },
   getMeta: () => ipcRenderer.invoke('app-meta'),
+  isAdmin: () => ipcRenderer.invoke('app-is-admin'),
+  relaunchAdmin: () => ipcRenderer.invoke('app-relaunch-admin'),
   checkEnv: () => ipcRenderer.invoke('env-check'),
   runAction: (actionId) => ipcRenderer.invoke('run-action', actionId),
   wingetApp: (mode, id) => ipcRenderer.invoke('winget-app', { mode, id }),
@@ -18,8 +20,8 @@ contextBridge.exposeInMainWorld('velt', {
     addCustom: (game) => ipcRenderer.invoke('games-add-custom', game),
     updateCustom: (game) => ipcRenderer.invoke('games-update-custom', game),
     removeCustom: (id) => ipcRenderer.invoke('games-remove-custom', id),
-    launch: (game) => ipcRenderer.invoke('games-launch', game),
-    openFolder: (dirPath) => ipcRenderer.invoke('games-open-folder', dirPath)
+    launch: (id) => ipcRenderer.invoke('games-launch', id),
+    openFolder: (id) => ipcRenderer.invoke('games-open-folder', id)
   },
   cancelAction: () => ipcRenderer.invoke('cancel-action'),
   scanTemp: () => ipcRenderer.invoke('temp-scan'),

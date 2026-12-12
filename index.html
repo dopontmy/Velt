@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Velt</title>
   <link rel="icon" type="image/png" href="assets/icon.png" />
@@ -842,6 +843,29 @@
     .preset-desc { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
     .preset-actions { display: flex; gap: 6px; }
 
+
+    /* ADMIN WARNING BANNER */
+    .admin-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: rgba(210, 153, 34, 0.10);
+      border: 1px solid rgba(210, 153, 34, 0.42);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #f0c665;
+    }
+    .admin-banner.visible { display: flex; }
+    .admin-banner-text {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.4;
+    }
+
     /* CLICKABLE VERSION BUTTON */
     .tb-ver-btn {
       font-size: 11px;
@@ -1055,7 +1079,7 @@
     <div class="tb-left">
       <img src="assets/icon.png" alt="Velt" />
       <span class="tb-title">Velt</span>
-      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v1.1.1</button>
+      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v--</button>
     </div>
     <div class="tb-right">
       <button class="win-btn" id="btn-min" title="Minimize">
@@ -1189,6 +1213,13 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
             </div>
+          </div>
+
+          <div class="admin-banner" data-admin-banner>
+            <div class="admin-banner-text">
+              <span data-i18n="admin_warn_qs">Administrator privileges are required for Restore Point and SFC (/scannow).</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-relaunch-admin" data-i18n="btn_relaunch_admin">Restart as Admin</button>
           </div>
 
           <!-- Everyday Maintenance & Shortcuts -->
@@ -1386,6 +1417,13 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
             </div>
+          </div>
+
+          <div class="admin-banner" data-admin-banner>
+            <div class="admin-banner-text">
+              <span data-i18n="admin_warn_tele">Run as Administrator to also apply the system-wide Telemetry policy.</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-relaunch-admin" data-i18n="btn_relaunch_admin">Restart as Admin</button>
           </div>
 
           <div class="panel">
@@ -1591,6 +1629,13 @@
             </div>
           </div>
 
+          <div class="admin-banner" data-admin-banner>
+            <div class="admin-banner-text">
+              <span data-i18n="admin_warn_prefetch">Administrator privileges are required to scan and clean C:\Windows\Prefetch.</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-relaunch-admin" data-i18n="btn_relaunch_admin">Restart as Admin</button>
+          </div>
+
           <div class="panel">
             <div class="panel-row">
               <div>
@@ -1722,9 +1767,9 @@
       <h2 data-i18n="upd_title">Update Available</h2>
       <p data-i18n="upd_desc">A newer version of Velt is ready. Click below to download, replace the executable, and restart automatically.</p>
       <div class="upd-ver-row">
-        <span style="color:var(--text-3);" id="upd-old-ver">v1.1.1</span>
+        <span style="color:var(--text-3);" id="upd-old-ver">--</span>
         <span style="color:var(--text-2);">-&gt;</span>
-        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">v1.1.2</span>
+        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">--</span>
       </div>
       <div class="upd-notes" id="upd-notes" style="display:none;"></div>
       <div class="upd-prog-wrap" id="upd-prog-wrap">
@@ -1928,7 +1973,12 @@
         btn_browse: 'Browse',
         btn_cancel: 'Cancel',
         btn_save: 'Save Game',
-        help_games: 'Automatically scans your PC for installed Steam, Epic Games, Ubisoft Connect, GOG, EA App, Battle.net, and Riot Games titles so you can launch them in one click. You can also add, rename, and launch any custom .exe game.'
+        help_games: 'Automatically scans your PC for installed Steam, Epic Games, Ubisoft Connect, GOG, EA App, Battle.net, and Riot Games titles so you can launch them in one click. You can also add, rename, and launch any custom .exe game.',
+        btn_relaunch_admin: 'Restart as Admin',
+        admin_warn_qs: 'Administrator privileges are required for Restore Point and SFC (/scannow).',
+        admin_warn_tele: 'Run as Administrator to also apply the system-wide Telemetry policy.',
+        admin_warn_prefetch: 'Administrator privileges are required to scan and clean C:\\Windows\\Prefetch.',
+        upd_verifying: 'Verifying SHA256 checksum...'
       },
       hu: {
         nav_tools: 'Eszközök',
@@ -1998,7 +2048,7 @@
         act_uefi_title: 'Újraindítás UEFI / BIOS-ba',
         act_uefi_confirm: 'Kattints még egyszer az újraindításhoz!',
         act_stop_title: 'PC LEÁLLÍTÁSA',
-        act_stop_confirm: 'Kattints még egyszer a leállításhozáshoz!',
+        act_stop_confirm: 'Kattints még egyszer a leállításhoz!',
         nav_apps: 'Alkalmazások',
         apps_title: 'Alkalmazáskezelő',
         apps_subtitle: 'Fontos programok telepítése vagy törlése winget-tel, és felesleges Windows appok eltávolítása.',
@@ -2119,7 +2169,12 @@
         btn_browse: 'Tallózás',
         btn_cancel: 'Mégse',
         btn_save: 'Mentés',
-        help_games: 'Automatikusan megkeresi a gépeden a Steam, Epic Games, Ubisoft Connect, GOG, EA App, Battle.net és Riot játékokat, hogy 1 kattintással elindíthasd őket. Emellett bármilyen saját .exe játékot felvehetsz, átnevezhetsz és elindíthatsz.'
+        help_games: 'Automatikusan megkeresi a gépeden a Steam, Epic Games, Ubisoft Connect, GOG, EA App, Battle.net és Riot játékokat, hogy 1 kattintással elindíthasd őket. Emellett bármilyen saját .exe játékot felvehetsz, átnevezhetsz és elindíthatsz.',
+        btn_relaunch_admin: 'Újraindítás adminként',
+        admin_warn_qs: 'A Visszaállítási pont és az SFC (/scannow) futtatásához rendszergazdai jog szükséges.',
+        admin_warn_tele: 'Rendszergazdaként futtatva a rendszerszintű Telemetria házirend is alkalmazható.',
+        admin_warn_prefetch: 'A C:\\Windows\\Prefetch mappa vizsgálatához és törléséhez rendszergazdai jog szükséges.',
+        upd_verifying: 'SHA256 ellenőrzőösszeg vizsgálata...'
       }
     };
 
@@ -2891,7 +2946,7 @@
         playBtn.className = 'btn btn-primary btn-sm';
         playBtn.textContent = t('btn_play');
         playBtn.addEventListener('click', async () => {
-          const res = await window.velt.games.launch(game);
+          const res = await window.velt.games.launch(game.id);
           if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
         });
         btns.appendChild(playBtn);
@@ -2902,7 +2957,7 @@
           folderBtn.className = 'btn btn-sm';
           folderBtn.title = t('btn_open_folder');
           folderBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
-          folderBtn.addEventListener('click', () => window.velt.games.openFolder(game.installDir));
+          folderBtn.addEventListener('click', () => window.velt.games.openFolder(game.id));
           btns.appendChild(folderBtn);
         }
 
@@ -3051,6 +3106,8 @@
           const doneMb = (prog.downloaded / (1024 * 1024)).toFixed(1);
           const totMb = prog.total > 0 ? ` / ${(prog.total / (1024 * 1024)).toFixed(1)} MB` : ' MB';
           updProgText.textContent = `${prog.percent}% (${doneMb}${totMb})`;
+        } else if (prog.stage === 'verifying') {
+          updProgText.textContent = t('upd_verifying');
         } else if (prog.stage === 'installing') {
           updProgText.textContent = t('upd_installing');
         }
@@ -3098,8 +3155,28 @@
       });
     }
 
+    /* ================= ADMIN STATUS & RELAUNCH ================= */
+    async function initAdminBanners() {
+      if (!window.velt || typeof window.velt.isAdmin !== 'function') return;
+      const admin = await window.velt.isAdmin();
+      document.querySelectorAll('[data-admin-banner]').forEach((el) => {
+        el.classList.toggle('visible', !admin);
+      });
+      document.querySelectorAll('.btn-relaunch-admin').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          const res = await window.velt.relaunchAdmin();
+          if (res && !res.ok && res.error) {
+            btn.disabled = false;
+            appendLog(res.error, 'stderr');
+          }
+        });
+      });
+    }
+
     /* ================= INIT ================= */
     applyLanguage(currentLang);
+    initAdminBanners();
     window.velt.getMeta().then((meta) => {
       if (meta && meta.version) document.getElementById('app-ver').textContent = 'v' + meta.version;
       if (meta && meta.links) appLinks = { ...appLinks, ...meta.links };

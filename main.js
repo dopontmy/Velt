@@ -3,6 +3,8 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
+const { verifyInstaller } = require('./updater-verify');
+const { isAdmin, relaunchAsAdmin } = require('./admin-helper');
 
 // Egyetlen példány zárolása
 const gotLock = app.requestSingleInstanceLock();
@@ -709,7 +711,7 @@ const GITHUB_API = 'https://api.github.com';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 function loadUpdateConfig() {
-  const fallback = { owner: 'dopontmy', repo: 'velt', token: '' };
+  const fallback = { owner: 'dopontmy', repo: 'velt' };
   try {
     const cfgPath = path.join(__dirname, 'update-config.json');
     if (fs.existsSync(cfgPath)) {
@@ -717,8 +719,7 @@ function loadUpdateConfig() {
       const parsed = JSON.parse(raw);
       return {
         owner: parsed.owner || fallback.owner,
-        repo: parsed.repo || fallback.repo,
-        token: parsed.token || ''
+        repo: parsed.repo || fallback.repo
       };
     }
   } catch {}
@@ -758,15 +759,11 @@ function compareVersions(a, b) {
 }
 
 function getGithubHeaders(accept = 'application/vnd.github+json') {
-  const headers = {
+  return {
     Accept: accept,
-    'User-Agent': 'Velt-Updater/1.0',
+    'User-Agent': 'Velt-Updater/1.2',
     'X-GitHub-Api-Version': '2022-11-28'
   };
-  if (UPDATE_CONFIG.token) {
-    headers.Authorization = `Bearer ${UPDATE_CONFIG.token}`;
-  }
-  return headers;
 }
 
 async function checkForUpdates(isManual = false) {
@@ -785,9 +782,7 @@ async function checkForUpdates(isManual = false) {
       return {
         ok: false,
         currentVersion,
-        error: UPDATE_CONFIG.token
-          ? 'No published GitHub Release found yet.'
-          : 'No Release found (or UPDATE_TOKEN missing for private repo).'
+        error: 'No published GitHub Release found yet (repository must be public).'
       };
     }
     if (!res.ok) {
@@ -903,6 +898,16 @@ async function downloadAndInstallUpdate() {
       fs.unlinkSync(setupPath);
       throw new Error('Downloaded installer is corrupted or not a valid Windows .exe.');
     }
+
+    sendToUI('update-progress', {
+      stage: 'verifying',
+      percent: 100,
+      downloaded: stat.size,
+      total: stat.size
+    });
+
+    // Fail-closed SHA256 verification against release checksum asset
+    await verifyInstaller(setupPath, requiredUpdateInfo, UPDATE_CONFIG, getGithubHeaders());
 
     sendToUI('update-progress', {
       stage: 'installing',
@@ -1217,6 +1222,43 @@ function detectRiotGames() {
   return games;
 }
 
+const ALLOWED_GAME_URI_SCHEMES = new Set([
+  'steam:',
+  'com.epicgames.launcher:',
+  'uplay:',
+  'goggalaxy:',
+  'origin2:',
+  'battlenet:'
+]);
+
+let cachedGamesMap = new Map();
+
+function isAllowedGameLaunchUri(uriStr) {
+  if (typeof uriStr !== 'string' || !uriStr.trim()) return false;
+  try {
+    const u = new URL(uriStr.trim());
+    return ALLOWED_GAME_URI_SCHEMES.has(u.protocol.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+function resolveKnownGameById(gameId) {
+  if (typeof gameId !== 'string' || !gameId.trim()) return null;
+  const id = gameId.trim();
+  if (cachedGamesMap.has(id)) {
+    return cachedGamesMap.get(id);
+  }
+  // Fallback to custom-games.json in case custom game was added or cache is cold
+  const custom = loadCustomGames().find((g) => g.id === id);
+  if (custom) {
+    const normalized = { ...custom, platform: 'custom', platformLabel: 'Custom' };
+    cachedGamesMap.set(id, normalized);
+    return normalized;
+  }
+  return null;
+}
+
 async function scanAllGames() {
   const [steam, regGames] = await Promise.all([
     detectSteamGames(),
@@ -1237,6 +1279,7 @@ async function scanAllGames() {
     return a.name.localeCompare(b.name);
   });
 
+  cachedGamesMap = new Map(all.map((g) => [g.id, g]));
   return { ok: true, games: all };
 }
 
@@ -1246,9 +1289,10 @@ function splitArgs(argStr) {
   return matches.map((m) => m.replace(/^"|"$/g, ''));
 }
 
-async function launchGame(game) {
-  if (!game || typeof game !== 'object') {
-    return { ok: false, error: 'Invalid game data.' };
+async function launchGameById(gameId) {
+  const game = resolveKnownGameById(gameId);
+  if (!game) {
+    return { ok: false, error: 'Unknown game ID.' };
   }
 
   // 1. Direct EXE launch (Custom, GOG, Riot)
@@ -1276,8 +1320,11 @@ async function launchGame(game) {
     }
   }
 
-  // 2. Launcher URI (Steam, Epic, Ubisoft, EA, Battle.net)
+  // 2. Launcher URI (Steam, Epic, Ubisoft, GOG, EA, Battle.net - strictly scheme-filtered)
   if (game.launchUri) {
+    if (!isAllowedGameLaunchUri(game.launchUri)) {
+      return { ok: false, error: 'Blocked unsupported game launcher URI scheme.' };
+    }
     try {
       await shell.openExternal(game.launchUri);
       sendToUI('runner-output', { stream: 'ok', text: `Launched via ${game.platformLabel || 'launcher'}: ${game.name}` });
@@ -1380,14 +1427,22 @@ ipcMain.handle('games-update-custom', (_, payload) => {
 ipcMain.handle('games-remove-custom', (_, id) => {
   const list = loadCustomGames().filter((g) => g.id !== id);
   saveCustomGames(list);
+  if (typeof id === 'string') cachedGamesMap.delete(id);
   return { ok: true };
 });
 
-ipcMain.handle('games-launch', (_, game) => launchGame(game));
+ipcMain.handle('app-is-admin', () => isAdmin());
+ipcMain.handle('app-relaunch-admin', () => relaunchAsAdmin(app));
 
-ipcMain.handle('games-open-folder', (_, dirPath) => {
-  if (dirPath && fs.existsSync(dirPath)) {
-    shell.openPath(dirPath);
+ipcMain.handle('games-launch', (_, gameId) => launchGameById(gameId));
+
+ipcMain.handle('games-open-folder', (_, gameId) => {
+  const game = resolveKnownGameById(gameId);
+  if (!game || !game.installDir) {
+    return { ok: false, error: 'Unknown game ID or install folder not available.' };
+  }
+  if (fs.existsSync(game.installDir)) {
+    shell.openPath(game.installDir);
     return { ok: true };
   }
   return { ok: false, error: 'Folder not found.' };

@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: velt-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
     runs-on: windows-latest
@@ -29,9 +33,28 @@ jobs:
 
       - name: Generate update-config.json
         env:
-          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
           REPO_FULL: ${{ github.repository }}
-        run: node -e "const fs=require('fs');const [owner,repo]=process.env.REPO_FULL.split('/');fs.writeFileSync('update-config.json',JSON.stringify({owner,repo,token:process.env.UPDATE_TOKEN||''}));"
+        run: node -e "const fs=require('fs');const [owner,repo]=process.env.REPO_FULL.split('/');fs.writeFileSync('update-config.json',JSON.stringify({owner,repo}));"
+
+      - name: Read app version & check existing release
+        id: ver
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version.Trim()
+          $tag = "v$v"
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            "exists=true" >> $env:GITHUB_OUTPUT
+            Write-Output "::warning::Release $tag already exists. Bump version in package.json to publish a new release. Skipping Publish step."
+          } else {
+            "exists=false" >> $env:GITHUB_OUTPUT
+          }
+          $global:LASTEXITCODE = 0
 
       - name: Build Windows Installer (Velt-Setup.exe)
         env:
@@ -39,20 +62,23 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
 
-      - name: Read app version
-        id: ver
+      - name: Generate SHA256 checksum
         shell: pwsh
         run: |
-          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version.Trim()
-          "tag=v$v" >> $env:GITHUB_OUTPUT
+          $hash = (Get-FileHash -Path "dist/Velt-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Velt-Setup.exe" | Set-Content -Path "dist/Velt-Setup.exe.sha256" -NoNewline -Encoding ascii
+          Get-Content "dist/Velt-Setup.exe.sha256"
 
-      - name: Upload Velt-Setup.exe artifact
+      - name: Upload Velt-Setup.exe and SHA256 artifact
         uses: actions/upload-artifact@v4
         with:
           name: Velt-Windows-Setup
-          path: dist/Velt-Setup.exe
+          path: |
+            dist/Velt-Setup.exe
+            dist/Velt-Setup.exe.sha256
 
       - name: Publish GitHub Release
+        if: steps.ver.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -62,4 +88,6 @@ jobs:
           name: Velt ${{ steps.ver.outputs.tag }}
           generate_release_notes: true
           make_latest: true
-          files: dist/Velt-Setup.exe
+          files: |
+            dist/Velt-Setup.exe
+            dist/Velt-Setup.exe.sha256

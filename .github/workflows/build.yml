@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: velt-release
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
     runs-on: windows-latest
@@ -27,18 +31,6 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Generate update-config.json
-        env:
-          UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}
-          REPO_FULL: ${{ github.repository }}
-        run: node -e "const fs=require('fs');const [owner,repo]=process.env.REPO_FULL.split('/');fs.writeFileSync('update-config.json',JSON.stringify({owner,repo,token:process.env.UPDATE_TOKEN||''}));"
-
-      - name: Build Windows Installer (Velt-Setup.exe)
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run build
-
       - name: Read app version
         id: ver
         shell: pwsh
@@ -46,20 +38,57 @@ jobs:
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version.Trim()
           "tag=v$v" >> $env:GITHUB_OUTPUT
 
+      - name: Check whether this version is already released
+        id: exists
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "${{ steps.ver.outputs.tag }}" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) { "released=true" >> $env:GITHUB_OUTPUT }
+          else { "released=false" >> $env:GITHUB_OUTPUT }
+          $global:LASTEXITCODE = 0
+
+      # Csak owner/repo kerul a csomagba. TOKEN NINCS benne.
+      - name: Generate update-config.json (no token)
+        env:
+          REPO_FULL: ${{ github.repository }}
+        run: node -e "const fs=require('fs');const [owner,repo]=process.env.REPO_FULL.split('/');fs.writeFileSync('update-config.json',JSON.stringify({owner,repo}));"
+
+      - name: Build Windows Installer (Velt-Setup.exe)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run build
+
+      - name: Create SHA256 checksum
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist/Velt-Setup.exe -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path dist/Velt-Setup.exe.sha256 -Value "$h  Velt-Setup.exe" -NoNewline -Encoding ascii
+
       - name: Upload Velt-Setup.exe artifact
         uses: actions/upload-artifact@v4
         with:
           name: Velt-Windows-Setup
-          path: dist/Velt-Setup.exe
+          path: |
+            dist/Velt-Setup.exe
+            dist/Velt-Setup.exe.sha256
 
       - name: Publish GitHub Release
+        if: steps.exists.outputs.released == 'false'
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: Velt ${{ steps.ver.outputs.tag }}
           generate_release_notes: true
           make_latest: true
-          files: dist/Velt-Setup.exe
+          files: |
+            dist/Velt-Setup.exe
+            dist/Velt-Setup.exe.sha256
+
+      - name: Skipped release notice
+        if: steps.exists.outputs.released == 'true'
+        run: echo "::warning::${{ steps.ver.outputs.tag }} release already exists - bump the version in package.json to publish."

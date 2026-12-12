@@ -21,10 +21,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
 
@@ -62,7 +62,6 @@ jobs:
       - name: Build Windows Installer (Velt-Setup.exe)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
 
       - name: Generate SHA256 checksum
@@ -73,7 +72,7 @@ jobs:
           Get-Content "dist/Velt-Setup.exe.sha256"
 
       - name: Upload Velt-Setup.exe and SHA256 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Velt-Windows-Setup
           path: |
@@ -82,14 +81,13 @@ jobs:
 
       - name: Publish GitHub Release
         if: steps.ver.outputs.exists != 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: Velt ${{ steps.ver.outputs.tag }}
-          body_path: RELEASE_NOTES.md
           generate_release_notes: true
           make_latest: true
           files: |

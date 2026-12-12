@@ -86,6 +86,7 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: Velt ${{ steps.ver.outputs.tag }}
+          body_path: RELEASE_NOTES.md
           generate_release_notes: true
           make_latest: true
           files: |

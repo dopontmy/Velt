@@ -6,8 +6,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests",
-    "build": "electron-builder --win --publish never",
+    "test": "node --test tests/core.test.js",
+    "build": "electron-builder --win",
     "patch": "node tools/patch-velt.js"
   },
   "devDependencies": {

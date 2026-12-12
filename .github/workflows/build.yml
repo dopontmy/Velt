@@ -31,6 +31,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Generate update-config.json
         env:
           REPO_FULL: ${{ github.repository }}

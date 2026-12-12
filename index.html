@@ -1,1729 +1,590 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-accent="emerald">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Velt</title>
+  <title>Velt 2.0</title>
   <link rel="icon" type="image/png" href="assets/icon.png" />
-  <style>
-    :root {
-      --bg: #0f1115;
-      --surface: #14171d;
-      --surface-2: #1a1e26;
-      --surface-hover: #212630;
-      --border: #252a34;
-      --border-strong: #323846;
-      --text: #eceef2;
-      --text-2: #a0a8b8;
-      --text-3: #687182;
-      --accent: #eceef2;
-      --accent-text: #0f1115;
-      --green: #3fb950;
-      --amber: #d29922;
-      --red: #f85149;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      user-select: none;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #2c323e; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #3f4756; }
-
-    /* TITLEBAR */
-    .titlebar {
-      height: 40px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 8px 0 14px;
-      -webkit-app-region: drag;
-      flex-shrink: 0;
-    }
-
-    .tb-left {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-
-    .tb-left img {
-      width: 20px;
-      height: 20px;
-      border-radius: 5px;
-    }
-
-    .tb-title {
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-      color: var(--text);
-    }
-
-    .tb-ver {
-      font-size: 11px;
-      font-family: Consolas, monospace;
-      color: var(--text-3);
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 1px 6px;
-      border-radius: 4px;
-    }
-
-    .tb-right {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      -webkit-app-region: no-drag;
-    }
-
-    .win-btn {
-      width: 34px;
-      height: 26px;
-      border: none;
-      border-radius: 5px;
-      background: transparent;
-      color: var(--text-2);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.12s, color 0.12s;
-    }
-
-    .win-btn:hover { background: var(--surface-hover); color: var(--text); }
-    .win-btn.close:hover { background: #c93434; color: #ffffff; }
-
-    /* MAIN LAYOUT */
-    .layout {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 210px 1fr;
-      min-height: 0;
-    }
-
-    /* SIDEBAR */
-    .sidebar {
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      padding: 14px 10px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .nav-group-title {
-      font-size: 10.5px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      color: var(--text-3);
-      padding: 0 8px 6px;
-    }
-
-    .nav-list {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    .nav-btn {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      width: 100%;
-      padding: 8px 10px;
-      border: 1px solid transparent;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--text-2);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      text-align: left;
-      transition: background 0.12s, color 0.12s;
-    }
-
-    .nav-btn svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.8; }
-    .nav-btn:hover { background: var(--surface-2); color: var(--text); }
-    .nav-btn.active {
-      background: var(--surface-2);
-      border-color: var(--border-strong);
-      color: var(--text);
-      font-weight: 600;
-    }
-    .nav-btn.active svg { opacity: 1; color: var(--green); }
-
-    .sidebar-bottom {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-
-    .lang-switch {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 2px;
-      gap: 2px;
-    }
-
-    .lang-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-3);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 5px 0;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: 0.12s;
-    }
-
-    .lang-btn.active {
-      background: var(--surface-hover);
-      color: var(--text);
-    }
-
-    .links-row {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .link-btn {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 8px;
-      border: none;
-      border-radius: 5px;
-      background: transparent;
-      color: var(--text-3);
-      font-size: 12px;
-      cursor: pointer;
-      text-align: left;
-      transition: 0.12s;
-    }
-
-    .link-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
-    .link-btn:hover { background: var(--surface-2); color: var(--text); }
-
-    /* CONTENT + TERMINAL SPLIT */
-    .workspace {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    }
-
-    .view-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 20px 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .view-pane { display: none; flex-direction: column; gap: 16px; }
-    .view-pane.active { display: flex; }
-
-    .page-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .page-header h1 {
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.2px;
-    }
-
-    .page-header p {
-      font-size: 12.5px;
-      color: var(--text-2);
-      margin-top: 2px;
-    }
-
-    .status-strip {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 11.5px;
-      color: var(--text-2);
-      font-family: Consolas, monospace;
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--text-3);
-      flex-shrink: 0;
-    }
-    .dot.ok { background: var(--green); }
-    .dot.warn { background: var(--amber); }
-    .dot.err { background: var(--red); }
-
-    /* FLAT PRECISION CARDS */
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .panel-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-
-    .panel-title {
-      font-size: 13.5px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .panel-desc {
-      font-size: 12px;
-      color: var(--text-2);
-      margin-top: 2px;
-      line-height: 1.45;
-    }
-
-    .cmd-inline {
-      display: inline-block;
-      margin-top: 6px;
-      font-family: Consolas, monospace;
-      font-size: 11.5px;
-      color: var(--text);
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 2px 7px;
-      border-radius: 4px;
-    }
-
-    /* BUTTONS */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 7px 14px;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-2);
-      color: var(--text);
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.12s, border-color 0.12s;
-    }
-
-    .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
-    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: #464e5f; }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
-    .btn-primary {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: var(--accent);
-      font-weight: 700;
-    }
-    .btn-primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
-
-    .btn-danger {
-      background: rgba(248, 81, 73, 0.12);
-      border-color: rgba(248, 81, 73, 0.35);
-      color: #ff8a84;
-    }
-    .btn-danger:hover:not(:disabled) { background: rgba(248, 81, 73, 0.22); border-color: var(--red); }
-
-    .btn-sm { padding: 5px 10px; font-size: 11.5px; }
-
-    .action-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    .action-tile {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 12px 13px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      cursor: pointer;
-      text-align: left;
-      color: var(--text);
-      transition: border-color 0.12s, background 0.12s;
-    }
-
-    .action-tile:hover:not(:disabled) {
-      background: var(--surface-2);
-      border-color: var(--border-strong);
-    }
-    .action-tile:disabled { opacity: 0.45; cursor: not-allowed; }
-
-    .tile-title { font-size: 12.5px; font-weight: 600; }
-    .tile-sub { font-size: 11px; color: var(--text-3); font-family: Consolas, monospace; margin-top: 2px; }
-
-    /* HOW-TO GUIDE BOX */
-    .guide-steps {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 12px 14px;
-      font-size: 12px;
-      color: var(--text-2);
-      line-height: 1.5;
-    }
-
-    .guide-step {
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-    }
-
-    .step-num {
-      width: 20px;
-      height: 20px;
-      border-radius: 4px;
-      background: var(--surface-2);
-      border: 1px solid var(--border-strong);
-      color: var(--text);
-      font-size: 11px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      margin-top: 1px;
-    }
-
-    .code-copy-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 7px 10px;
-      font-family: Consolas, monospace;
-      font-size: 11.5px;
-      color: var(--text-2);
-      overflow-x: auto;
-    }
-
-    /* TEMP STATS */
-    .stat-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .stat-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 12px 14px;
-    }
-
-    .stat-label { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.5px; }
-    .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
-
-
-    /* APP LIBRARY */
-    .search-input {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      width: 210px;
-      outline: none;
-    }
-    .search-input:focus { border-color: var(--border-strong); }
-
-    .ninite-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 9px 12px;
-    }
-
-    .ninite-cat-section {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 4px;
-    }
-
-    .ninite-cat-title {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.7px;
-      color: var(--text-3);
-      padding-bottom: 4px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .app-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
-
-    .app-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      cursor: pointer;
-      transition: border-color 0.12s, background 0.12s;
-    }
-
-    .app-card:hover { background: var(--surface-2); border-color: var(--border-strong); }
-    .app-card.selected {
-      border-color: var(--green);
-      background: rgba(63, 185, 80, 0.08);
-    }
-
-    .app-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .app-cb {
-      width: 15px;
-      height: 15px;
-      accent-color: var(--green);
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .app-info { min-width: 0; }
-    .app-name { font-size: 12.5px; font-weight: 600; color: var(--text); }
-    .app-desc { font-size: 11px; color: var(--text-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .app-btns { display: flex; gap: 5px; flex-shrink: 0; }
-
-
-
-
-
-    /* GAMES LAUNCHER */
-    .game-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .game-filters {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .game-filter-btn {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text-2);
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: 0.12s;
-    }
-    .game-filter-btn:hover { background: var(--surface-2); color: var(--text); }
-    .game-filter-btn.active {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: var(--accent);
-    }
-
-    .game-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    .game-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 12px 13px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      transition: border-color 0.12s, background 0.12s;
-    }
-    .game-card:hover { background: var(--surface-2); border-color: var(--border-strong); }
-
-    .game-meta { min-width: 0; flex: 1; }
-    .game-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    .game-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-    .game-path { font-size: 11px; font-family: Consolas, monospace; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .plat-badge {
-      font-size: 9.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text-2);
-      flex-shrink: 0;
-    }
-    .plat-steam { color: #66c0f4; border-color: rgba(102, 192, 244, 0.35); background: rgba(102, 192, 244, 0.1); }
-    .plat-epic { color: #eceef2; border-color: rgba(236, 238, 242, 0.3); background: rgba(236, 238, 242, 0.08); }
-    .plat-ubisoft { color: #5aa9ff; border-color: rgba(90, 169, 255, 0.35); background: rgba(90, 169, 255, 0.1); }
-    .plat-gog { color: #c084fc; border-color: rgba(192, 132, 252, 0.35); background: rgba(192, 132, 252, 0.1); }
-    .plat-riot { color: #ff5c6c; border-color: rgba(255, 92, 108, 0.35); background: rgba(255, 92, 108, 0.1); }
-    .plat-ea { color: #fb923c; border-color: rgba(251, 146, 60, 0.35); background: rgba(251, 146, 60, 0.1); }
-    .plat-battlenet { color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.1); }
-    .plat-custom { color: var(--green); border-color: rgba(63, 185, 80, 0.35); background: rgba(63, 185, 80, 0.1); }
-
-    .game-btns { display: flex; gap: 5px; flex-shrink: 0; align-items: center; }
-
-    /* ADD/EDIT GAME MODAL */
-    #game-modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 99990;
-      background: rgba(11, 13, 16, 0.84);
-      backdrop-filter: blur(6px);
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    #game-modal-overlay.active { display: flex; }
-
-    .game-modal {
-      width: 100%;
-      max-width: 460px;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
-    }
-
-    .game-modal h2 { font-size: 16px; font-weight: 700; color: var(--text); }
-
-    .gm-field { display: flex; flex-direction: column; gap: 5px; }
-    .gm-field label { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
-    .gm-input-row { display: flex; gap: 7px; }
-    .gm-input {
-      width: 100%;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 10px;
-      border-radius: 6px;
-      font-size: 12.5px;
-      outline: none;
-    }
-    .gm-input:focus { border-color: var(--border-strong); }
-
-    .gm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-
-    /* UNIVERSAL WINGET STORE SEARCH */
-    .store-bar {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .store-input {
-      flex: 1;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 11px;
-      border-radius: 6px;
-      font-size: 12.5px;
-      outline: none;
-    }
-    .store-input:focus { border-color: var(--border-strong); }
-
-    .store-chips {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .store-chip {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text-2);
-      font-size: 11px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: border-color 0.12s, color 0.12s, background 0.12s;
-    }
-    .store-chip:hover {
-      background: var(--surface-2);
-      border-color: var(--border-strong);
-      color: var(--text);
-    }
-
-    .store-results {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      max-height: 280px;
-      overflow-y: auto;
-    }
-
-    .store-row {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 9px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .store-meta {
-      min-width: 0;
-      flex: 1;
-    }
-
-    .store-name-line {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-wrap: wrap;
-    }
-
-    .store-name {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .store-badge {
-      font-size: 10px;
-      font-family: Consolas, monospace;
-      color: var(--text-3);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 1px 5px;
-      border-radius: 4px;
-    }
-
-    .store-id {
-      font-size: 11px;
-      font-family: Consolas, monospace;
-      color: var(--text-3);
-      margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .store-empty {
-      font-size: 12px;
-      color: var(--text-3);
-      padding: 10px 4px;
-    }
-
-    /* FIRST-TIME SETUP PRESET CARDS */
-    .preset-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    .preset-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 13px 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .preset-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .preset-name { font-size: 13px; font-weight: 700; color: var(--text); }
-    .preset-count {
-      font-size: 10.5px;
-      font-family: Consolas, monospace;
-      color: var(--text-3);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 1px 6px;
-      border-radius: 4px;
-    }
-    .preset-desc { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
-    .preset-actions { display: flex; gap: 6px; }
-
-
-    /* ADMIN WARNING BANNER */
-    .admin-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      background: rgba(210, 153, 34, 0.10);
-      border: 1px solid rgba(210, 153, 34, 0.42);
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 12px;
-      color: #f0c665;
-    }
-    .admin-banner.visible { display: flex; }
-    .admin-banner-text {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      line-height: 1.4;
-    }
-
-    /* CLICKABLE VERSION BUTTON */
-    .tb-ver-btn {
-      font-size: 11px;
-      font-family: Consolas, monospace;
-      color: var(--text-2);
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 2px 8px;
-      border-radius: 4px;
-      cursor: pointer;
-      -webkit-app-region: no-drag;
-      transition: border-color 0.12s, color 0.12s;
-    }
-    .tb-ver-btn:hover { border-color: var(--border-strong); color: var(--text); }
-
-    /* QUESTION-MARK HELP ICON & SMART FLOATING POPOVER */
-    .title-with-help {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .help-q {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      border: 1px solid var(--border-strong);
-      background: var(--surface-2);
-      color: var(--text-3);
-      font-size: 10.5px;
-      font-weight: 700;
-      line-height: 1;
-      cursor: help;
-      flex-shrink: 0;
-      transition: border-color 0.12s, color 0.12s, background 0.12s;
-    }
-
-    .help-q:hover,
-    .help-q.active {
-      border-color: var(--text-2);
-      color: var(--text);
-      background: var(--surface-hover);
-    }
-
-    #help-popover {
-      position: fixed;
-      z-index: 9998;
-      max-width: 280px;
-      background: #1b2029;
-      border: 1px solid #384050;
-      border-radius: 7px;
-      padding: 9px 11px;
-      color: var(--text);
-      font-size: 12px;
-      line-height: 1.45;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-      pointer-events: none;
-      opacity: 0;
-      transform: translateY(3px);
-      transition: opacity 0.12s ease, transform 0.12s ease;
-    }
-
-    #help-popover.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    /* AUTO-UPDATE OVERLAY (CLEAN GRAPHITE STYLE) */
-    #update-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 99999;
-      background: rgba(11, 13, 16, 0.94);
-      backdrop-filter: blur(8px);
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
-
-    #update-overlay.active { display: flex; }
-
-    .update-box {
-      width: 100%;
-      max-width: 440px;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 10px;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: 12px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
-    }
-
-    .update-box img { width: 48px; height: 48px; border-radius: 10px; }
-    .update-box h2 { font-size: 17px; font-weight: 700; color: var(--text); }
-    .update-box p { font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
-
-    .upd-ver-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-family: Consolas, monospace;
-      font-size: 12.5px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      border-radius: 6px;
-    }
-
-    .upd-notes {
-      width: 100%;
-      max-height: 120px;
-      overflow-y: auto;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 9px 11px;
-      text-align: left;
-      font-size: 12px;
-      color: var(--text-2);
-      white-space: pre-wrap;
-      line-height: 1.45;
-    }
-
-    .upd-prog-wrap { width: 100%; display: none; flex-direction: column; gap: 6px; }
-    .upd-prog-bar { width: 100%; height: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-    .upd-prog-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.15s ease; }
-    .upd-prog-text { font-size: 11.5px; color: var(--text-2); font-family: Consolas, monospace; }
-
-    .upd-err {
-      display: none;
-      width: 100%;
-      font-size: 12px;
-      color: #ff8a84;
-      background: rgba(248, 81, 73, 0.12);
-      border: 1px solid rgba(248, 81, 73, 0.35);
-      padding: 8px 10px;
-      border-radius: 6px;
-    }
-
-    /* BOTTOM CONSOLE */
-    .console-bar {
-      height: 185px;
-      background: #0b0d10;
-      border-top: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-
-    .console-head {
-      height: 34px;
-      padding: 0 14px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-shrink: 0;
-    }
-
-    .console-status {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 11.5px;
-      color: var(--text-2);
-      font-weight: 600;
-    }
-
-    .console-tools { display: flex; align-items: center; gap: 6px; }
-    .console-tool {
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text-2);
-      padding: 3px 8px;
-      border-radius: 4px;
-      font-size: 11px;
-      cursor: pointer;
-    }
-    .console-tool:hover { color: var(--text); border-color: var(--border-strong); }
-
-    .console-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 10px 14px;
-      font-family: Consolas, 'Cascadia Code', monospace;
-      font-size: 11.5px;
-      line-height: 1.5;
-      user-select: text;
-    }
-
-    .log-line { white-space: pre-wrap; word-break: break-word; }
-    .log-t { color: #505868; margin-right: 8px; }
-    .log-meta { color: #9ab3ff; }
-    .log-stdout { color: #d1d6e0; }
-    .log-stderr { color: var(--red); }
-    .log-ok { color: var(--green); }
-  </style>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="titlebar">
+  <header class="titlebar">
     <div class="tb-left">
       <img src="assets/icon.png" alt="Velt" />
       <span class="tb-title">Velt</span>
-      <button type="button" class="tb-ver-btn" id="app-ver" title="Check for updates">v--</button>
+      <button type="button" class="tb-ver-btn" id="app-ver">v--</button>
+      <span class="chip" id="winget-chip"><span class="dot" id="winget-dot"></span><span id="winget-txt">winget...</span></span>
     </div>
+
+    <div class="tb-center">
+      <button type="button" class="cmd-trigger" id="btn-open-cmd">
+        <span data-i18n="btn_cmd_palette">Command Palette (Ctrl+K)</span>
+        <span class="cmd-kbd">Ctrl+K</span>
+      </button>
+    </div>
+
     <div class="tb-right">
-      <button class="win-btn" id="btn-min" title="Minimize">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="3" y1="8" x2="13" y2="8"/></svg>
-      </button>
-      <button class="win-btn" id="btn-max" title="Maximize">
-        <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="10" height="10" rx="1"/></svg>
-      </button>
-      <button class="win-btn close" id="btn-close" title="Close">
-        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="3.5" y1="3.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="3.5" x2="3.5" y2="12.5"/></svg>
-      </button>
+      <button type="button" class="win-btn" id="btn-min" title="Minimize">—</button>
+      <button type="button" class="win-btn" id="btn-max" title="Maximize">□</button>
+      <button type="button" class="win-btn close" id="btn-close" title="Close">✕</button>
     </div>
-  </div>
+  </header>
 
   <div class="layout">
     <aside class="sidebar">
       <div>
         <div class="nav-group-title" data-i18n="nav_tools">Tools</div>
-        <div class="nav-list">
-          <button class="nav-btn active" data-tab="setup" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-            <span data-i18n="nav_setup">Quick Setup</span>
-          </button>
-          <button class="nav-btn" data-tab="spicetify" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-            <span data-i18n="nav_spicetify">Spicetify</span>
-          </button>
-          <button class="nav-btn" data-tab="tweaks" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-            <span data-i18n="nav_tweaks">Gaming &amp; Privacy</span>
-          </button>
-          <button class="nav-btn" data-tab="apps" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-            <span data-i18n="nav_apps">Apps</span>
-          </button>
-          <button class="nav-btn" data-tab="games" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="4"/></svg>
-            <span data-i18n="nav_games">Games</span>
-          </button>
-          <button class="nav-btn" data-tab="system" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            <span data-i18n="nav_system">System &amp; Temp</span>
-          </button>
-        </div>
+        <nav class="nav-list">
+          <button class="nav-btn active" data-tab="setup" type="button"><span data-i18n="nav_setup">Quick Setup</span></button>
+          <button class="nav-btn" data-tab="spicetify" type="button"><span data-i18n="nav_spicetify">Spicetify</span></button>
+          <button class="nav-btn" data-tab="tweaks" type="button"><span data-i18n="nav_tweaks">Tweaks &amp; Privacy</span></button>
+          <button class="nav-btn" data-tab="apps" type="button"><span data-i18n="nav_apps">Packages &amp; Apps</span></button>
+          <button class="nav-btn" data-tab="games" type="button"><span data-i18n="nav_games">Games</span></button>
+          <button class="nav-btn" data-tab="system" type="button"><span data-i18n="nav_system">System &amp; Disk</span></button>
+          <button class="nav-btn" data-tab="network" type="button"><span data-i18n="nav_network">Network &amp; HW</span></button>
+        </nav>
       </div>
 
       <div class="sidebar-bottom">
+        <div class="theme-row">
+          <button type="button" class="btn btn-sm" id="btn-theme-toggle" data-i18n="btn_theme_toggle">Theme</button>
+          <div class="accent-dots" id="accent-dots">
+            <button type="button" class="accent-dot active" data-c="emerald" title="Emerald"></button>
+            <button type="button" class="accent-dot" data-c="gold" title="Gold"></button>
+            <button type="button" class="accent-dot" data-c="blue" title="Blue"></button>
+            <button type="button" class="accent-dot" data-c="purple" title="Purple"></button>
+            <button type="button" class="accent-dot" data-c="red" title="Red"></button>
+          </div>
+        </div>
+
+        <label class="tray-toggle">
+          <input type="checkbox" id="cb-tray-minimize" />
+          <span data-i18n="tray_minimize">Minimize to Tray on close</span>
+        </label>
+
         <div class="lang-switch">
           <button class="lang-btn active" id="lang-en" type="button">EN</button>
           <button class="lang-btn" id="lang-hu" type="button">HU</button>
         </div>
 
         <div class="links-row">
-          <button class="link-btn" id="link-github" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
-            <span>GitHub</span>
-          </button>
-          <button class="link-btn" id="link-website" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            <span data-i18n="link_website">Website</span>
-          </button>
-          <button class="link-btn" id="link-support" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <span data-i18n="link_support">Support</span>
-          </button>
+          <button class="link-btn" id="link-github" type="button">GitHub</button>
+          <button class="link-btn" id="link-website" type="button" data-i18n="link_website">Website</button>
+          <button class="link-btn" id="link-support" type="button" data-i18n="link_support">Support</button>
         </div>
       </div>
     </aside>
 
     <div class="workspace">
       <div class="view-scroll">
-        <!-- TAB 0: QUICK SETUP & EVERYDAY TOOLS -->
+        <!-- WINGET WARNING BANNER -->
+        <div class="winget-banner" id="winget-banner">
+          <span id="winget-banner-msg">winget.exe is missing or outdated.</span>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-repair-winget" data-i18n="btn_repair_winget">Repair Winget</button>
+        </div>
+
+        <!-- TAB: QUICK SETUP -->
         <div class="view-pane active" id="view-setup">
           <div class="page-header">
             <div>
-              <h1 data-i18n="qs_title">Quick Setup &amp; Everyday Tools</h1>
-              <p data-i18n="qs_subtitle">Set up a fresh Windows PC in minutes and keep everything updated with one click.</p>
+              <h1 data-i18n="qs_title">Quick Setup &amp; Profiles</h1>
+              <p data-i18n="qs_subtitle">Set up a fresh Windows PC in minutes, apply machine profiles, and run diagnostics.</p>
             </div>
             <button class="btn btn-primary btn-sm" data-action="setup_upgrade_all" type="button" data-i18n="btn_upgrade_all">Update All Apps</button>
           </div>
 
-          <!-- One-Click Fresh PC Bundles -->
           <div class="panel">
-            <div class="panel-row">
-              <div>
-                <div class="panel-title title-with-help"><span data-i18n="qs_packs_title">First-Time PC Packs</span><span class="help-q" data-help="help_qs_packs">?</span></div>
-                <div class="panel-desc" data-i18n="qs_packs_desc">Pick a preset bundle to select or install essential software all at once.</div>
-              </div>
-            </div>
-            <div class="preset-grid" id="setup-presets-grid"></div>
+            <div class="panel-title" data-i18n="qs_packs_title">First-Time PC Packs</div>
+            <div class="panel-desc" data-i18n="qs_packs_desc">Pick a preset bundle to select or install essential software all at once.</div>
+            <div class="grid-2" id="setup-presets-grid"></div>
           </div>
 
-          <!-- Essential Runtimes (Fresh Windows) -->
           <div class="panel">
-            <div class="panel-row">
-              <div>
-                <div class="panel-title title-with-help"><span data-i18n="qs_rt_title">Essential Windows Runtimes</span><span class="help-q" data-help="help_qs_runtimes">?</span></div>
-                <div class="panel-desc" data-i18n="qs_rt_desc">Prevents missing DLL errors in games and apps on a fresh Windows install.</div>
+            <div class="panel-title" data-i18n="qs_profiles_title">Machine Setup Profiles (winget configure)</div>
+            <div class="panel-desc" data-i18n="qs_profiles_desc">Apply or export YAML-based Windows configuration profiles.</div>
+            <div class="grid-3">
+              <div class="preset-card flex-col">
+                <div class="tile-title" data-i18n="prof_gaming">Gaming PC Profile</div>
+                <div class="panel-desc" data-i18n="prof_gaming_desc">Steam, Discord, OBS, VC++ Runtimes</div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" data-profile-apply="gaming" data-i18n="btn_apply_profile">Apply Profile</button>
+                  <button type="button" class="btn btn-sm" data-profile-export="gaming" data-i18n="btn_export_yaml">Export YAML</button>
+                </div>
+              </div>
+              <div class="preset-card flex-col">
+                <div class="tile-title" data-i18n="prof_dev">Developer Machine Profile</div>
+                <div class="panel-desc" data-i18n="prof_dev_desc">VS Code, Git, Node.js, Python, Dev Mode</div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" data-profile-apply="dev" data-i18n="btn_apply_profile">Apply Profile</button>
+                  <button type="button" class="btn btn-sm" data-profile-export="dev" data-i18n="btn_export_yaml">Export YAML</button>
+                </div>
+              </div>
+              <div class="preset-card flex-col">
+                <div class="tile-title" data-i18n="prof_server">Home Server Profile</div>
+                <div class="panel-desc" data-i18n="prof_server_desc">XAMPP, WinSCP, FileZilla, 7-Zip</div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" data-profile-apply="server" data-i18n="btn_apply_profile">Apply Profile</button>
+                  <button type="button" class="btn btn-sm" data-profile-export="server" data-i18n="btn_export_yaml">Export YAML</button>
+                </div>
               </div>
             </div>
-            <div class="action-grid">
-              <button class="action-tile" data-action="setup_runtimes_vcredist" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_vcredist_title">Visual C++ Redistributable</span><span class="help-q" data-help="help_vcredist">?</span></div>
-                  <div class="tile-sub">VC++ 2015-2022 (x64 + x86)</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+          </div>
 
-              <button class="action-tile" data-action="setup_runtimes_dotnet" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_dotnet_title">.NET 8 Desktop Runtime</span><span class="help-q" data-help="help_dotnet">?</span></div>
-                  <div class="tile-sub">Microsoft.DotNet.DesktopRuntime.8</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="setup_runtimes_directx" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_directx_title">DirectX Runtime</span><span class="help-q" data-help="help_directx">?</span></div>
-                  <div class="tile-sub">Microsoft.DirectX</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="setup_upgrade_all" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_upgall_title">Update All Installed Apps</span><span class="help-q" data-help="help_upgall">?</span></div>
-                  <div class="tile-sub">winget upgrade --all</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+          <div class="panel">
+            <div class="panel-title" data-i18n="qs_rt_title">Essential Windows Runtimes</div>
+            <div class="grid-2">
+              <button class="action-tile" data-action="setup_runtimes_vcredist" type="button"><div><div class="tile-title" data-i18n="act_vcredist_title">Visual C++ Redistributable</div><div class="tile-sub">x64 + x86</div></div></button>
+              <button class="action-tile" data-action="setup_runtimes_dotnet" type="button"><div><div class="tile-title" data-i18n="act_dotnet_title">.NET 8 Desktop Runtime</div><div class="tile-sub">DesktopRuntime.8</div></div></button>
+              <button class="action-tile" data-action="setup_runtimes_directx" type="button"><div><div class="tile-title" data-i18n="act_directx_title">DirectX Runtime</div><div class="tile-sub">Microsoft.DirectX</div></div></button>
+              <button class="action-tile" data-action="setup_upgrade_all" type="button"><div><div class="tile-title" data-i18n="act_upgall_title">Update All Installed Apps</div><div class="tile-sub">winget upgrade --all</div></div></button>
             </div>
           </div>
 
           <div class="admin-banner" data-admin-banner>
-            <div class="admin-banner-text">
-              <span data-i18n="admin_warn_qs">Administrator privileges are required for Restore Point and SFC (/scannow).</span>
-            </div>
+            <span data-i18n="admin_warn_qs">Administrator privileges are required for Restore Point and SFC (/scannow).</span>
             <button type="button" class="btn btn-sm btn-relaunch-admin" data-i18n="btn_relaunch_admin">Restart as Admin</button>
           </div>
 
-          <!-- Everyday Maintenance & Shortcuts -->
           <div class="panel">
             <div class="panel-title" data-i18n="qs_daily_title">Everyday Helpers &amp; Diagnostics</div>
-            <div class="action-grid">
-              <button class="action-tile" data-action="setup_restore_point" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_rp_title">Create Restore Point</span><span class="help-q" data-help="help_rp">?</span></div>
-                  <div class="tile-sub">Checkpoint-Computer</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="setup_network_repair" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_netrep_title">Network Repair</span><span class="help-q" data-help="help_netrep">?</span></div>
-                  <div class="tile-sub">flushdns + winsock reset</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="setup_sfc_scan" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_sfc_title">Repair Windows Files</span><span class="help-q" data-help="help_sfc">?</span></div>
-                  <div class="tile-sub">sfc /scannow</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="setup_disk_cleanup" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_cleanmgr_title">Windows Disk Cleanup</span><span class="help-q" data-help="help_cleanmgr">?</span></div>
-                  <div class="tile-sub">cleanmgr.exe</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button class="action-tile" data-sysuri="ms-settings:startupapps" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_startup_title">Startup Apps Manager</span><span class="help-q" data-help="help_startup">?</span></div>
-                  <div class="tile-sub">ms-settings:startupapps</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              </button>
-
-              <button class="action-tile" data-sysuri="ms-settings:appsfeatures" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_winapps_title">Installed Apps Settings</span><span class="help-q" data-help="help_winapps">?</span></div>
-                  <div class="tile-sub">ms-settings:appsfeatures</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              </button>
+            <div class="grid-2">
+              <button class="action-tile" data-action="setup_restore_point" type="button"><div><div class="tile-title" data-i18n="act_rp_title">Create Restore Point</div><div class="tile-sub">Checkpoint-Computer</div></div></button>
+              <button class="action-tile" data-action="setup_network_repair" type="button"><div><div class="tile-title" data-i18n="act_netrep_title">Network Repair</div><div class="tile-sub">flushdns + winsock</div></div></button>
+              <button class="action-tile" data-action="setup_sfc_scan" type="button"><div><div class="tile-title" data-i18n="act_sfc_title">Repair Windows Files</div><div class="tile-sub">sfc /scannow</div></div></button>
+              <button class="action-tile" data-action="setup_disk_cleanup" type="button"><div><div class="tile-title" data-i18n="act_cleanmgr_title">Windows Disk Cleanup</div><div class="tile-sub">cleanmgr.exe</div></div></button>
+              <button class="action-tile" data-sysuri="ms-settings:startupapps" type="button"><div><div class="tile-title" data-i18n="act_startup_title">Startup Apps Manager</div><div class="tile-sub">ms-settings:startupapps</div></div></button>
+              <button class="action-tile" data-sysuri="ms-settings:appsfeatures" type="button"><div><div class="tile-title" data-i18n="act_winapps_title">Installed Apps Settings</div><div class="tile-sub">ms-settings:appsfeatures</div></div></button>
             </div>
           </div>
         </div>
 
-        <!-- TAB 1: SPICETIFY -->
+        <!-- TAB: SPICETIFY -->
         <div class="view-pane" id="view-spicetify">
           <div class="page-header">
             <div>
               <h1 data-i18n="sp_title">Spicetify Manager</h1>
-              <p data-i18n="sp_subtitle">Update, install, and manage your Spotify Spicetify client.</p>
+              <p data-i18n="sp_subtitle">Update, install (with SHA256 verification), and manage Spicetify.</p>
             </div>
-            <div class="status-strip">
+            <div class="flex-row">
               <span class="chip"><span class="dot" id="dot-cli"></span><span id="txt-cli">CLI: ...</span></span>
               <span class="chip"><span class="dot" id="dot-spot"></span><span id="txt-spot">Spotify: ...</span></span>
               <button class="btn btn-sm" id="btn-env-refresh" type="button" data-i18n="btn_refresh">Refresh</button>
             </div>
           </div>
 
-          <!-- Primary Update Card -->
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title title-with-help"><span data-i18n="sp_upd_title">Update Spicetify</span><span class="help-q" data-help="help_sp_upd">?</span></div>
-                <div class="panel-desc" data-i18n="sp_upd_desc">Runs the official update command in PowerShell with live output.</div>
-                <span class="cmd-inline">spicetify.exe update</span>
+                <div class="panel-title" data-i18n="sp_upd_title">Update Spicetify</div>
+                <div class="panel-desc" data-i18n="sp_upd_desc">Runs spicetify.exe update in PowerShell.</div>
               </div>
-              <div style="display:flex; gap:8px;">
-                <button class="btn btn-danger" id="btn-stop" type="button" style="display:none;" data-i18n="btn_stop">Stop</button>
-                <button class="btn btn-primary" id="btn-main-update" type="button" data-i18n="btn_run_update">Run Update</button>
-              </div>
+              <button class="btn btn-primary" data-action="spicetify_update" type="button" data-i18n="btn_run_update">Run Update</button>
             </div>
           </div>
 
-          <!-- Secondary Spicetify Commands -->
-          <div class="action-grid">
-            <button class="action-tile" data-action="spicetify_backup_apply" type="button">
-              <div>
-                <div class="tile-title title-with-help"><span data-i18n="act_backup_title">Backup &amp; Apply</span><span class="help-q" data-help="help_sp_backup">?</span></div>
-                <div class="tile-sub">spicetify.exe backup apply</div>
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-
-            <button class="action-tile" data-action="spicetify_upgrade" type="button">
-              <div>
-                <div class="tile-title title-with-help"><span data-i18n="act_upgrade_title">Upgrade CLI</span><span class="help-q" data-help="help_sp_upgrade">?</span></div>
-                <div class="tile-sub">spicetify.exe upgrade</div>
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-
-            <button class="action-tile" data-action="spicetify_restore" type="button">
-              <div>
-                <div class="tile-title title-with-help"><span data-i18n="act_restore_title">Restore Original</span><span class="help-q" data-help="help_sp_restore">?</span></div>
-                <div class="tile-sub">spicetify.exe restore</div>
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-
-            <button class="action-tile" id="btn-open-spotify" type="button">
-              <div>
-                <div class="tile-title title-with-help"><span data-i18n="act_spotify_title">Launch Spotify</span><span class="help-q" data-help="help_sp_launch">?</span></div>
-                <div class="tile-sub">spotify:</div>
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            </button>
+          <div class="grid-2">
+            <button class="action-tile" data-action="spicetify_backup_apply" type="button"><div><div class="tile-title" data-i18n="act_backup_title">Backup &amp; Apply</div><div class="tile-sub">spicetify.exe backup apply</div></div></button>
+            <button class="action-tile" data-action="spicetify_upgrade" type="button"><div><div class="tile-title" data-i18n="act_upgrade_title">Upgrade CLI</div><div class="tile-sub">spicetify.exe upgrade</div></div></button>
+            <button class="action-tile" data-action="spicetify_restore" type="button"><div><div class="tile-title" data-i18n="act_restore_title">Restore Original</div><div class="tile-sub">spicetify.exe restore</div></div></button>
+            <button class="action-tile" id="btn-open-spotify" type="button"><div><div class="tile-title" data-i18n="act_spotify_title">Launch Spotify</div><div class="tile-sub">spotify:</div></div></button>
           </div>
 
-          <!-- Install Spicetify & Official How-To -->
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title title-with-help"><span data-i18n="inst_title">Install Spicetify (Official PowerShell Method)</span><span class="help-q" data-help="help_sp_install">?</span></div>
-                <div class="panel-desc" data-i18n="inst_desc">Download and install Spicetify CLI or Marketplace directly using the official spicetify.app script.</div>
+                <div class="panel-title" data-i18n="inst_title">Install Spicetify (Verified PowerShell Download)</div>
+                <div class="panel-desc" data-i18n="inst_desc">Logs SHA256 hash before running the official installer.</div>
               </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <div class="flex-row">
                 <button class="btn btn-sm" id="btn-docs" type="button" data-i18n="btn_docs">Official Docs</button>
                 <button class="btn btn-sm" data-action="spicetify_install_marketplace" type="button" data-i18n="btn_inst_mkt">Install Marketplace</button>
                 <button class="btn btn-primary btn-sm" data-action="spicetify_install_cli" type="button" data-i18n="btn_inst_cli">Install Spicetify</button>
               </div>
             </div>
-
-            <div class="code-copy-bar">
-              <span id="official-install-cmd">iwr -useb https://raw.githubusercontent.com/spicetify/cli/main/install.ps1 | iex</span>
-              <button class="btn btn-sm" id="btn-copy-install" type="button" data-i18n="btn_copy">Copy</button>
-            </div>
-
-            <div class="guide-steps">
-              <div class="guide-step">
-                <span class="step-num">1</span>
-                <span data-i18n="guide_1">Make sure you installed the standard Spotify desktop version from spotify.com (Microsoft Store version is not supported by Spicetify).</span>
-              </div>
-              <div class="guide-step">
-                <span class="step-num">2</span>
-                <span data-i18n="guide_2">Open Spotify at least once and sign in so its local config files are created.</span>
-              </div>
-              <div class="guide-step">
-                <span class="step-num">3</span>
-                <span data-i18n="guide_3">Click "Install Spicetify" above. It runs the official PowerShell script and installs Spicetify + Marketplace automatically.</span>
-              </div>
-              <div class="guide-step">
-                <span class="step-num">4</span>
-                <span data-i18n="guide_4">After future Spotify updates, just click "Run Update" to reapply Spicetify.</span>
-              </div>
-            </div>
           </div>
         </div>
 
-        <!-- TAB 2: GAMING & PRIVACY -->
+        <!-- TAB: REVERSIBLE TWEAKS & PRIVACY -->
         <div class="view-pane" id="view-tweaks">
           <div class="page-header">
             <div>
-              <h1 data-i18n="tw_title">Gaming &amp; Privacy</h1>
-              <p data-i18n="tw_subtitle">Essential Windows performance and privacy tweaks without bloat.</p>
+              <h1 data-i18n="tw_title">Reversible Tweaks &amp; Privacy</h1>
+              <p data-i18n="tw_subtitle">Original registry values are backed up to tweak-backups.json before applying.</p>
             </div>
           </div>
 
           <div class="panel">
-            <div class="panel-title" data-i18n="tw_gaming_title">Gaming &amp; Performance</div>
-            <div class="action-grid">
-              <button class="action-tile" data-action="gaming_ultimate_power" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_power_title">Enable Ultimate Power Plan</span><span class="help-q" data-help="help_power">?</span></div>
-                  <div class="tile-sub" data-i18n="act_power_sub">Unlocks &amp; activates max performance</div>
+            <div class="panel-title" data-i18n="tw_essential_title">Essential (Safe &amp; Reversible)</div>
+            <div class="flex-col">
+              <div class="tweak-card">
+                <div><div class="tile-title"><span data-i18n="act_power_title">Ultimate Power Plan</span><span class="tweak-badge" data-backup-badge="gaming_ultimate_power"></span></div><div class="tile-sub" data-i18n="act_power_sub">Unlocks &amp; activates max performance</div></div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" data-tweak-apply="gaming_ultimate_power" data-i18n="btn_apply">Apply</button>
+                  <button type="button" class="btn btn-sm" data-tweak-restore="gaming_ultimate_power" data-i18n="btn_restore">Restore</button>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="gaming_disable_sticky_keys" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_sticky_title">Disable Sticky Keys Hotkey</span><span class="help-q" data-help="help_sticky">?</span></div>
-                  <div class="tile-sub" data-i18n="act_sticky_sub">Stops the 5x Shift popup in games</div>
+              </div>
+              <div class="tweak-card">
+                <div><div class="tile-title"><span data-i18n="act_sticky_title">Disable Sticky Keys Hotkey</span><span class="tweak-badge" data-backup-badge="gaming_disable_sticky_keys"></span></div><div class="tile-sub" data-i18n="act_sticky_sub">Stops 5x Shift popup</div></div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" data-tweak-apply="gaming_disable_sticky_keys" data-i18n="btn_apply">Apply</button>
+                  <button type="button" class="btn btn-sm" data-tweak-restore="gaming_disable_sticky_keys" data-i18n="btn_restore">Restore</button>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="gaming_install_vencord" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_vencord_title">Install Vencord</span><span class="help-q" data-help="help_vencord">?</span></div>
-                  <div class="tile-sub">VencordInstallerCli.exe -install</div>
+              </div>
+              <div class="tweak-card">
+                <div><div class="tile-title"><span data-i18n="act_ads_title">Disable Windows Ads</span><span class="tweak-badge" data-backup-badge="privacy_disable_ads"></span></div><div class="tile-sub" data-i18n="act_ads_sub">Removes Start &amp; lockscreen suggestions</div></div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" data-tweak-apply="privacy_disable_ads" data-i18n="btn_apply">Apply</button>
+                  <button type="button" class="btn btn-sm" data-tweak-restore="privacy_disable_ads" data-i18n="btn_restore">Restore</button>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+              </div>
+              <div class="tweak-card">
+                <div><div class="tile-title" data-i18n="act_vencord_title">Install Vencord (SHA256 logged)</div><div class="tile-sub">VencordInstallerCli.exe</div></div>
+                <button type="button" class="btn btn-sm" data-action="gaming_install_vencord" data-i18n="btn_install">Install</button>
+              </div>
             </div>
           </div>
 
           <div class="admin-banner" data-admin-banner>
-            <div class="admin-banner-text">
-              <span data-i18n="admin_warn_tele">Run as Administrator to also apply the system-wide Telemetry policy.</span>
-            </div>
+            <span data-i18n="admin_warn_tele">Run as Administrator to also apply system-wide Telemetry &amp; Windows Update policies.</span>
             <button type="button" class="btn btn-sm btn-relaunch-admin" data-i18n="btn_relaunch_admin">Restart as Admin</button>
           </div>
 
-          <div class="panel">
-            <div class="panel-title" data-i18n="tw_privacy_title">Privacy</div>
-            <div class="action-grid">
-              <button class="action-tile" data-action="privacy_disable_ads" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_ads_title">Disable Windows Ads</span><span class="help-q" data-help="help_ads">?</span></div>
-                  <div class="tile-sub" data-i18n="act_ads_sub">Removes Start &amp; lockscreen suggestions</div>
+          <div class="panel caution">
+            <div class="panel-title" data-i18n="tw_advanced_title">Advanced — CAUTION (System-level &amp; Reversible)</div>
+            <div class="flex-col">
+              <div class="tweak-card">
+                <div><div class="tile-title"><span data-i18n="act_tele_title">Disable Telemetry</span><span class="tweak-badge" data-backup-badge="privacy_disable_telemetry"></span></div><div class="tile-sub" data-i18n="act_tele_sub">Reduces diagnostic data collection</div></div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" data-tweak-apply="privacy_disable_telemetry" data-i18n="btn_apply">Apply</button>
+                  <button type="button" class="btn btn-sm" data-tweak-restore="privacy_disable_telemetry" data-i18n="btn_restore">Restore</button>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+              </div>
+            </div>
+          </div>
 
-              <button class="action-tile" data-action="privacy_disable_telemetry" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_tele_title">Disable Telemetry</span><span class="help-q" data-help="help_tele">?</span></div>
-                  <div class="tile-sub" data-i18n="act_tele_sub">Reduces diagnostic data collection</div>
+          <div class="panel caution">
+            <div class="panel-title" data-i18n="tw_wu_title">Windows Update Control</div>
+            <div class="panel-desc" data-i18n="tw_wu_desc">Pause updates, defer feature updates, or block automatic driver updates.</div>
+            <div class="flex-col">
+              <div class="tweak-card">
+                <div class="tile-title" data-i18n="act_wu_pause7">Pause Updates (7 Days)</div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-sm" data-tweak-apply="wu_pause_7" data-i18n="btn_apply">Apply</button>
+                  <button type="button" class="btn btn-sm" data-tweak-restore="wu_pause_7" data-i18n="btn_restore">Restore</button>
                 </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+              </div>
+              <div class="tweak-card">
+                <div class="tile-title" data-i18n="act_wu_pause35">Pause Updates (35 Days)</div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-sm" data-tweak-apply="wu_pause_35" data-i18n="btn_apply">Apply</button>
+                  <button type="button" class="btn btn-sm" data-tweak-restore="wu_pause_35" data-i18n="btn_restore">Restore</button>
+                </div>
+              </div>
+              <div class="tweak-card">
+                <div class="tile-title" data-i18n="act_wu_defer">Defer Feature Updates (365d)</div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-sm" data-tweak-apply="wu_defer_feature" data-i18n="btn_apply">Apply</button>
+                  <button type="button" class="btn btn-sm" data-tweak-restore="wu_defer_feature" data-i18n="btn_restore">Restore</button>
+                </div>
+              </div>
+              <div class="tweak-card">
+                <div class="tile-title" data-i18n="act_wu_drivers">Block Driver Updates</div>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-sm" data-tweak-apply="wu_block_drivers" data-i18n="btn_apply">Apply</button>
+                  <button type="button" class="btn btn-sm" data-tweak-restore="wu_block_drivers" data-i18n="btn_restore">Restore</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- TAB 3: APPS (INSTALL / UNINSTALL + BLOAT REMOVAL) -->
+        <!-- TAB: PACKAGES & APPS -->
         <div class="view-pane" id="view-apps">
           <div class="page-header">
             <div>
-              <h1 data-i18n="apps_title">Apps Manager</h1>
-              <p data-i18n="apps_subtitle">Install or uninstall essential apps via winget, and remove preinstalled bloat.</p>
+              <h1 data-i18n="apps_title">Package Manager</h1>
+              <p data-i18n="apps_subtitle">Manage Winget upgrades per package, export/import JSON, search 10,000+ apps, or use Scoop/Chocolatey.</p>
             </div>
-            <input type="text" class="search-input" id="app-search" placeholder="Search apps..." />
+            <div class="flex-row">
+              <button type="button" class="btn btn-sm" id="btn-export-pkg" data-i18n="btn_export_pkg">Export JSON</button>
+              <button type="button" class="btn btn-sm" id="btn-import-pkg" data-i18n="btn_import_pkg">Import JSON</button>
+            </div>
           </div>
 
-          <!-- UNIVERSAL WINGET STORE SEARCH (10,000+ APPS) -->
+          <!-- PER-PACKAGE UPGRADES -->
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title title-with-help"><span data-i18n="store_title">Universal App Store (Winget Search)</span><span class="help-q" data-help="help_winget_store">?</span></div>
-                <div class="panel-desc" data-i18n="store_desc">Search and install almost any Windows app (10,000+ packages from Winget &amp; Microsoft Store).</div>
+                <div class="panel-title" data-i18n="upg_title">Updatable Apps (Per-Package Control)</div>
+                <div class="panel-desc" data-i18n="upg_desc">Check for outdated packages, exclude apps to skip, and update selected ones.</div>
               </div>
-              <span class="chip" id="store-status-chip" data-i18n="store_ready">10,000+ apps</span>
+              <div class="flex-row">
+                <button type="button" class="btn btn-sm" id="btn-check-upgrades" data-i18n="btn_check_upgrades">Check Upgrades</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-update-selected" disabled data-i18n="btn_update_selected">Update Selected</button>
+              </div>
             </div>
+            <div class="list-box" id="upgrades-list"><div class="panel-desc" data-i18n="upg_empty">Click 'Check Upgrades' to scan installed packages.</div></div>
+          </div>
 
-            <div class="store-bar">
-              <input type="text" class="store-input" id="winget-store-input" placeholder="Search any app (e.g. Blender, Telegram, Minecraft, Rufus)..." />
+          <!-- UNIVERSAL WINGET STORE -->
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title" data-i18n="store_title">Universal App Store (Winget Search)</div>
+                <div class="panel-desc" data-i18n="store_desc">Search and install 10,000+ packages from Winget &amp; Microsoft Store.</div>
+              </div>
+              <span class="chip" id="store-status-chip">10,000+ apps</span>
+            </div>
+            <div class="flex-row">
+              <input type="text" class="input spacer" id="winget-store-input" placeholder="Search any app..." />
               <button type="button" class="btn btn-primary" id="btn-winget-search" data-i18n="btn_search">Search</button>
             </div>
-
-            <div class="store-chips" id="store-quick-chips">
-              <button type="button" class="store-chip" data-q="Blender">Blender</button>
-              <button type="button" class="store-chip" data-q="Telegram">Telegram</button>
-              <button type="button" class="store-chip" data-q="WhatsApp">WhatsApp</button>
-              <button type="button" class="store-chip" data-q="Minecraft">Minecraft</button>
-              <button type="button" class="store-chip" data-q="Rufus">Rufus</button>
-              <button type="button" class="store-chip" data-q="AnyDesk">AnyDesk</button>
-              <button type="button" class="store-chip" data-q="ShareX">ShareX</button>
-              <button type="button" class="store-chip" data-q="MSI Afterburner">MSI Afterburner</button>
-            </div>
-
-            <div class="store-results" id="winget-store-results"></div>
+            <div class="list-box" id="winget-store-results"></div>
           </div>
 
+          <!-- ALTERNATIVE SOURCES (SCOOP / CHOCOLATEY) -->
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title title-with-help"><span data-i18n="apps_lib_title">Essential App Library</span><span class="help-q" data-help="help_apps_lib">?</span></div>
-                <div class="panel-desc" data-i18n="apps_lib_desc">One-click install or uninstall using Windows Package Manager (winget).</div>
+                <div class="panel-title" data-i18n="alt_pkg_title">Alternative Package Sources (Scoop &amp; Chocolatey)</div>
+                <div class="panel-desc" data-i18n="alt_pkg_desc">Optional Scoop or Chocolatey package management alongside Winget.</div>
+              </div>
+              <div class="flex-row">
+                <span class="chip" id="scoop-status">Scoop: --</span>
+                <span class="chip" id="choco-status">Choco: --</span>
+                <button type="button" class="btn btn-sm" id="btn-install-scoop">+ Scoop</button>
+                <button type="button" class="btn btn-sm" id="btn-install-choco">+ Choco</button>
               </div>
             </div>
-            <div class="ninite-toolbar">
-              <span style="font-size:12px; color:var(--text-2);" id="ninite-sel-count">0 selected</span>
-              <div style="display:flex; gap:8px;">
+            <div class="flex-row">
+              <select class="select" id="alt-pkg-mgr">
+                <option value="scoop">Scoop</option>
+                <option value="choco">Chocolatey</option>
+              </select>
+              <input type="text" class="input spacer" id="alt-pkg-name" placeholder="Package name (e.g. ffmpeg, yt-dlp)..." />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-alt-install" data-i18n="btn_install">Install</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-alt-uninstall" data-i18n="btn_uninstall">Uninstall</button>
+            </div>
+          </div>
+
+          <!-- CURATED APP LIBRARY -->
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title" data-i18n="apps_lib_title">Essential App Library</div>
+                <div class="panel-desc" data-i18n="apps_lib_desc">Multi-select bulk install or single-click uninstall.</div>
+              </div>
+              <input type="text" class="input" id="app-search" placeholder="Filter curated apps..." />
+            </div>
+            <div class="panel-row">
+              <span class="panel-desc" id="ninite-sel-count">0 selected</span>
+              <div class="flex-row">
                 <button type="button" class="btn btn-sm" id="btn-ninite-clear" data-i18n="btn_clear_sel">Clear Selection</button>
                 <button type="button" class="btn btn-primary btn-sm" id="btn-ninite-install" disabled data-i18n="btn_install_selected">Install Selected</button>
               </div>
             </div>
-            <div id="app-library-grid" style="display:flex; flex-direction:column; gap:14px;"></div>
+            <div id="app-library-grid" class="flex-col"></div>
           </div>
 
+          <!-- BLOATWARE -->
           <div class="panel">
-            <div class="panel-row">
-              <div>
-                <div class="panel-title title-with-help"><span data-i18n="bloat_title">Remove Windows Bloatware</span><span class="help-q" data-help="help_bloat">?</span></div>
-                <div class="panel-desc" data-i18n="bloat_desc">Safely removes common preinstalled Windows Store apps for the current user.</div>
-              </div>
-            </div>
-            <div class="action-grid">
-              <button class="action-tile" data-action="bloat_bing" type="button">
-                <div>
-                  <div class="tile-title" data-i18n="bloat_bing">Bing News &amp; Weather</div>
-                  <div class="tile-sub">Remove-AppxPackage</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="bloat_clipchamp" type="button">
-                <div>
-                  <div class="tile-title">Clipchamp</div>
-                  <div class="tile-sub">Remove-AppxPackage</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="bloat_solitaire" type="button">
-                <div>
-                  <div class="tile-title" data-i18n="bloat_solitaire">Solitaire Collection</div>
-                  <div class="tile-sub">Remove-AppxPackage</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="bloat_teams" type="button">
-                <div>
-                  <div class="tile-title">Microsoft Teams</div>
-                  <div class="tile-sub">Remove-AppxPackage</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="bloat_feedback" type="button">
-                <div>
-                  <div class="tile-title" data-i18n="bloat_feedback">Feedback Hub &amp; Tips</div>
-                  <div class="tile-sub">Remove-AppxPackage</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-              </button>
-
-              <button class="action-tile" data-action="bloat_cortana" type="button">
-                <div>
-                  <div class="tile-title">Cortana &amp; Copilot</div>
-                  <div class="tile-sub">Remove-AppxPackage</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-              </button>
+            <div class="panel-title" data-i18n="bloat_title">Remove Windows Bloatware</div>
+            <div class="grid-3">
+              <button class="action-tile" data-action="bloat_bing" type="button"><div class="tile-title">Bing News &amp; Weather</div></button>
+              <button class="action-tile" data-action="bloat_clipchamp" type="button"><div class="tile-title">Clipchamp</div></button>
+              <button class="action-tile" data-action="bloat_solitaire" type="button"><div class="tile-title">Solitaire</div></button>
+              <button class="action-tile" data-action="bloat_teams" type="button"><div class="tile-title">Microsoft Teams</div></button>
+              <button class="action-tile" data-action="bloat_feedback" type="button"><div class="tile-title">Feedback Hub &amp; Tips</div></button>
+              <button class="action-tile" data-action="bloat_cortana" type="button"><div class="tile-title">Cortana &amp; Copilot</div></button>
             </div>
           </div>
         </div>
 
-        <!-- TAB 4: GAMES LAUNCHER -->
+        <!-- TAB: GAMES -->
         <div class="view-pane" id="view-games">
           <div class="page-header">
             <div>
-              <h1 class="title-with-help"><span data-i18n="games_title">Games Launcher</span><span class="help-q" data-help="help_games">?</span></h1>
-              <p data-i18n="games_subtitle">Auto-detects installed games from Steam, Epic, Ubisoft, GOG, EA, Battle.net &amp; Riot, or add your own .exe games.</p>
+              <h1 data-i18n="games_title">Games Launcher</h1>
+              <p data-i18n="games_subtitle">Auto-detects Steam (with covers), Epic, Ubisoft, GOG, EA, Battle.net &amp; Riot.</p>
             </div>
-            <div style="display:flex; gap:8px;">
+            <div class="flex-row">
               <button class="btn btn-sm" id="btn-games-rescan" type="button" data-i18n="btn_rescan_games">Rescan Games</button>
               <button class="btn btn-primary btn-sm" id="btn-games-add" type="button" data-i18n="btn_add_game">+ Add Game</button>
             </div>
           </div>
 
           <div class="panel">
-            <div class="game-toolbar">
+            <div class="panel-row">
               <div class="game-filters" id="game-filters">
                 <button type="button" class="game-filter-btn active" data-filter="all" data-i18n="flt_all">All</button>
+                <button type="button" class="game-filter-btn" data-filter="fav" data-i18n="flt_fav">★ Favorites</button>
+                <button type="button" class="game-filter-btn" data-filter="recent" data-i18n="flt_recent">Recently Played</button>
                 <button type="button" class="game-filter-btn" data-filter="custom" data-i18n="flt_custom">Custom</button>
                 <button type="button" class="game-filter-btn" data-filter="steam">Steam</button>
                 <button type="button" class="game-filter-btn" data-filter="epic">Epic</button>
-                <button type="button" class="game-filter-btn" data-filter="ubisoft">Ubisoft</button>
-                <button type="button" class="game-filter-btn" data-filter="gog">GOG</button>
                 <button type="button" class="game-filter-btn" data-filter="riot">Riot</button>
                 <button type="button" class="game-filter-btn" data-filter="other" data-i18n="flt_other">EA / B.net</button>
               </div>
-              <input type="text" class="search-input" id="game-search" placeholder="Search games..." />
+              <input type="text" class="input" id="game-search" placeholder="Search games or tags..." />
             </div>
-
-            <div class="game-grid" id="games-grid"></div>
+            <div class="grid-3" id="games-grid"></div>
           </div>
         </div>
 
-        <!-- TAB 2: SYSTEM & TEMP CLEANER -->
+        <!-- TAB: SYSTEM & DISK -->
         <div class="view-pane" id="view-system">
           <div class="page-header">
             <div>
-              <h1 data-i18n="sys_title">System &amp; Temp Cleaner</h1>
-              <p data-i18n="sys_subtitle">Clean temporary Windows files and run basic maintenance tasks.</p>
+              <h1 data-i18n="sys_title">System, Disk &amp; Scheduled Cleanup</h1>
+              <p data-i18n="sys_subtitle">Clean Temp &amp; Prefetch, analyze disk usage, and schedule weekly automatic cleanup.</p>
             </div>
-            <button class="btn btn-sm" id="btn-temp-rescan" type="button" data-i18n="btn_rescan">Rescan Temp</button>
+            <button class="btn btn-sm" id="btn-temp-rescan" type="button" data-i18n="btn_rescan">Rescan</button>
           </div>
 
-          <div class="panel">
-            <div class="panel-row">
-              <div>
-                <div class="panel-title title-with-help"><span data-i18n="temp_title">Windows Temp Folders</span><span class="help-q" data-help="help_temp">?</span></div>
-                <div class="panel-desc" data-i18n="temp_desc">Safely deletes unused files from %TEMP% and C:\Windows\Temp. Active files in use are automatically skipped.</div>
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-row">
+                <div class="panel-title" data-i18n="temp_title">Windows Temp Folders</div>
+                <div class="flex-row">
+                  <button class="btn btn-sm" id="btn-open-temp" type="button" data-i18n="btn_open_folder">Open Folder</button>
+                  <button class="btn btn-primary btn-sm" id="btn-clean-temp" type="button" data-i18n="btn_clean_temp">Clean Temp</button>
+                </div>
               </div>
-              <div style="display:flex; gap:8px;">
-                <button class="btn btn-sm" id="btn-open-temp" type="button" data-i18n="btn_open_folder">Open Folder</button>
-                <button class="btn btn-primary btn-sm" id="btn-clean-temp" type="button" data-i18n="btn_clean_temp">Clean Temp</button>
+              <div class="grid-2">
+                <div class="stat-box"><div class="stat-label" data-i18n="stat_size">Temp Size</div><div class="stat-val" id="temp-size">--</div></div>
+                <div class="stat-box"><div class="stat-label" data-i18n="stat_files">Files Found</div><div class="stat-val" id="temp-files">--</div></div>
               </div>
             </div>
 
-            <div class="stat-row">
-              <div class="stat-box">
-                <div class="stat-label" data-i18n="stat_size">Temp Size</div>
-                <div class="stat-val" id="temp-size">-- MB</div>
+            <div class="panel">
+              <div class="panel-row">
+                <div class="panel-title" data-i18n="prefetch_title">Windows Prefetch Folder</div>
+                <div class="flex-row">
+                  <button class="btn btn-sm" id="btn-open-prefetch" type="button" data-i18n="btn_open_folder">Open Folder</button>
+                  <button class="btn btn-primary btn-sm" id="btn-clean-prefetch" type="button" data-i18n="btn_clean_prefetch">Clean Prefetch</button>
+                </div>
               </div>
-              <div class="stat-box">
-                <div class="stat-label" data-i18n="stat_files">Files Found</div>
-                <div class="stat-val" id="temp-files">--</div>
+              <div class="grid-2">
+                <div class="stat-box"><div class="stat-label" data-i18n="stat_prefetch_size">Prefetch Size</div><div class="stat-val" id="prefetch-size">--</div></div>
+                <div class="stat-box"><div class="stat-label" data-i18n="stat_files">Files Found</div><div class="stat-val" id="prefetch-files">--</div></div>
               </div>
             </div>
           </div>
 
           <div class="admin-banner" data-admin-banner>
-            <div class="admin-banner-text">
-              <span data-i18n="admin_warn_prefetch">Administrator privileges are required to scan and clean C:\Windows\Prefetch.</span>
-            </div>
+            <span data-i18n="admin_warn_prefetch">Administrator privileges are required to scan and clean Prefetch and schedule tasks.</span>
             <button type="button" class="btn btn-sm btn-relaunch-admin" data-i18n="btn_relaunch_admin">Restart as Admin</button>
           </div>
 
+          <!-- DISK USAGE ANALYZER -->
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title title-with-help"><span data-i18n="prefetch_title">Windows Prefetch Folder</span><span class="help-q" data-help="help_prefetch">?</span></div>
-                <div class="panel-desc" data-i18n="prefetch_desc">Clears cached app launch data from C:\Windows\Prefetch (requires Administrator privileges).</div>
+                <div class="panel-title" data-i18n="disk_title">Disk Usage Analyzer</div>
+                <div class="panel-desc" data-i18n="disk_desc">Estimates Windows Update cache, browser caches, and largest user folders.</div>
               </div>
-              <div style="display:flex; gap:8px;">
-                <button class="btn btn-sm" id="btn-open-prefetch" type="button" data-i18n="btn_open_folder">Open Folder</button>
-                <button class="btn btn-primary btn-sm" id="btn-clean-prefetch" type="button" data-i18n="btn_clean_prefetch">Clean Prefetch</button>
-              </div>
+              <button type="button" class="btn btn-sm" id="btn-scan-disk" data-i18n="btn_scan_disk">Analyze Disk</button>
             </div>
+            <div class="list-box" id="disk-results"></div>
+          </div>
 
-            <div class="stat-row">
-              <div class="stat-box">
-                <div class="stat-label" data-i18n="stat_prefetch_size">Prefetch Size</div>
-                <div class="stat-val" id="prefetch-size">-- MB</div>
+          <!-- SCHEDULED WEEKLY CLEANUP -->
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <div class="panel-title" data-i18n="sched_title">Scheduled Weekly Temp Cleanup</div>
+                <div class="panel-desc" data-i18n="sched_desc">Runs weekly via Windows Task Scheduler even when Velt is closed.</div>
               </div>
-              <div class="stat-box">
-                <div class="stat-label" data-i18n="stat_files">Files Found</div>
-                <div class="stat-val" id="prefetch-files">--</div>
+              <div class="flex-row">
+                <span class="chip" id="sched-status-chip">--</span>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-sched-enable" data-i18n="btn_sched_enable">Enable Weekly Task</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-sched-disable" data-i18n="btn_sched_disable">Disable Task</button>
               </div>
             </div>
           </div>
 
+          <!-- UTILITIES -->
           <div class="panel">
             <div class="panel-title" data-i18n="maint_title">Basic Windows Utilities</div>
-            <div class="action-grid">
-              <button class="action-tile" data-action="sys_empty_bin" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_bin_title">Empty Recycle Bin</span><span class="help-q" data-help="help_bin">?</span></div>
-                  <div class="tile-sub">Clear-RecycleBin -Force</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+            <div class="grid-3">
+              <button class="action-tile" data-action="sys_empty_bin" type="button"><div class="tile-title" data-i18n="act_bin_title">Empty Recycle Bin</div></button>
+              <button class="action-tile" data-action="sys_flush_dns" type="button"><div class="tile-title" data-i18n="act_dns_title">Flush DNS Cache</div></button>
+              <button class="action-tile" data-action="sys_restart_explorer" type="button"><div class="tile-title" data-i18n="act_exp_title">Restart Explorer</div></button>
+              <button class="action-tile" id="btn-reboot-uefi" type="button"><div class="tile-title" id="uefi-title" data-i18n="act_uefi_title">Reboot to UEFI / BIOS</div></button>
+              <button class="action-tile" id="btn-stop-pc" type="button"><div class="tile-title" id="stop-title" data-i18n="act_stop_title">STOP PC</div></button>
+            </div>
+          </div>
+        </div>
 
-              <button class="action-tile" data-action="sys_flush_dns" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_dns_title">Flush DNS Cache</span><span class="help-q" data-help="help_dns">?</span></div>
-                  <div class="tile-sub">ipconfig /flushdns</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+        <!-- TAB: NETWORK & HARDWARE -->
+        <div class="view-pane" id="view-network">
+          <div class="page-header">
+            <div>
+              <h1 data-i18n="net_title">Network Tools &amp; Hardware Monitor</h1>
+              <p data-i18n="net_subtitle">One-click DNS switching, network diagnostics, and live CPU/RAM/GPU/Temp overview.</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-hw-refresh" data-i18n="btn_hw_refresh">Refresh Hardware</button>
+          </div>
 
-              <button class="action-tile" data-action="sys_restart_explorer" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_exp_title">Restart Explorer</span><span class="help-q" data-help="help_explorer">?</span></div>
-                  <div class="tile-sub">explorer.exe</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
+          <div class="admin-banner" data-admin-banner>
+            <span data-i18n="admin_warn_net">Administrator privileges are required to change DNS servers or restart network adapters.</span>
+            <button type="button" class="btn btn-sm btn-relaunch-admin" data-i18n="btn_relaunch_admin">Restart as Admin</button>
+          </div>
 
-              <button class="action-tile" id="btn-dl-spotify" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span data-i18n="act_dlspot_title">Download Spotify (Classic)</span><span class="help-q" data-help="help_dlspot">?</span></div>
-                  <div class="tile-sub">spotify.com/download</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              </button>
+          <!-- HARDWARE MONITOR -->
+          <div class="panel">
+            <div class="panel-title" data-i18n="hw_title">Hardware Info &amp; Temperature</div>
+            <div class="panel-desc" data-i18n="hw_desc">Live CPU, RAM, Disk, GPU and WMI thermal sensor overview.</div>
+            <div class="grid-3">
+              <div class="stat-box"><div class="stat-label">CPU</div><div class="stat-val" id="hw-cpu-load">--</div><div class="stat-sub" id="hw-cpu-model">--</div></div>
+              <div class="stat-box"><div class="stat-label">RAM</div><div class="stat-val" id="hw-ram">--</div><div class="stat-sub" id="hw-ram-sub">--</div></div>
+              <div class="stat-box"><div class="stat-label">DISK C:</div><div class="stat-val" id="hw-disk">--</div><div class="stat-sub" id="hw-disk-sub">--</div></div>
+              <div class="stat-box"><div class="stat-label">GPU</div><div class="stat-sub" id="hw-gpu">--</div></div>
+              <div class="stat-box"><div class="stat-label">TEMP (WMI)</div><div class="stat-val" id="hw-temp">--</div><div class="stat-sub" id="hw-temp-sub">Thermal Zone</div></div>
+              <div class="stat-box"><div class="stat-label">OS</div><div class="stat-sub" id="hw-os">--</div></div>
+            </div>
+          </div>
 
-              <button class="action-tile" id="btn-reboot-uefi" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span id="uefi-title" data-i18n="act_uefi_title">Reboot to UEFI / BIOS</span><span class="help-q" data-help="help_uefi">?</span></div>
-                  <div class="tile-sub">shutdown /r /fw /t 3</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
-              </button>
-              <button class="action-tile" id="btn-stop-pc" type="button">
-                <div>
-                  <div class="tile-title title-with-help"><span id="stop-title" data-i18n="act_stop_title">STOP PC</span><span class="help-q" data-help="help_stop">?</span></div>
-                  <div class="tile-sub">shutdown /s /f /t 0</div>
-                </div>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
-              </button>
+          <!-- DNS SWITCHER -->
+          <div class="panel">
+            <div class="panel-title" data-i18n="dns_title">DNS Switcher</div>
+            <div class="panel-desc" data-i18n="dns_desc">Switch active adapter DNS to Cloudflare, Google, or Automatic (DHCP).</div>
+            <div class="flex-row">
+              <button type="button" class="btn btn-primary btn-sm" data-dns="cloudflare" data-i18n="btn_dns_cf">Cloudflare (1.1.1.1)</button>
+              <button type="button" class="btn btn-sm" data-dns="google" data-i18n="btn_dns_google">Google (8.8.8.8)</button>
+              <button type="button" class="btn btn-sm" data-dns="auto" data-i18n="btn_dns_auto">Automatic (DHCP)</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-net-restart" data-i18n="btn_net_restart">Restart Adapter</button>
+            </div>
+          </div>
+
+          <!-- PING / TRACERT / IP INFO -->
+          <div class="panel">
+            <div class="panel-title" data-i18n="net_diag_title">IP Info, Ping &amp; Tracert</div>
+            <div class="flex-row">
+              <input type="text" class="input spacer" id="net-host-input" value="1.1.1.1" placeholder="1.1.1.1 or google.com" />
+              <button type="button" class="btn btn-sm" id="btn-net-ping" data-i18n="btn_ping">Ping</button>
+              <button type="button" class="btn btn-sm" id="btn-net-tracert" data-i18n="btn_tracert">Tracert</button>
+              <button type="button" class="btn btn-sm" id="btn-net-ip" data-i18n="btn_ip_info">Show IP Info</button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- LIVE OUTPUT CONSOLE -->
+      <!-- LIVE CONSOLE + TASK QUEUE + LOGS/DIAGNOSTICS -->
       <section class="console-bar">
         <div class="console-head">
-          <div class="console-status">
+          <div class="flex-row">
             <span class="dot" id="console-dot"></span>
             <span id="console-status-text" data-i18n="console_ready">Ready</span>
+            <div class="queue-pills" id="queue-pills"></div>
           </div>
-          <div class="console-tools">
-            <button class="console-tool" id="btn-copy-log" type="button" data-i18n="btn_copy">Copy</button>
-            <button class="console-tool" id="btn-clear-log" type="button" data-i18n="btn_clear">Clear</button>
+          <div class="flex-row">
+            <button class="btn btn-danger btn-sm hidden" id="btn-stop" type="button" data-i18n="btn_stop">Stop</button>
+            <button class="btn btn-sm hidden" id="btn-queue-clear" type="button" data-i18n="queue_clear">Clear Queue</button>
+            <button class="btn btn-sm" id="btn-copy-diag" type="button" data-i18n="btn_copy_diag">Copy Diagnostics</button>
+            <button class="btn btn-sm" id="btn-open-logs" type="button" data-i18n="btn_open_logs">Open Log Folder</button>
+            <button class="btn btn-sm" id="btn-clear-log" type="button" data-i18n="btn_clear">Clear</button>
           </div>
         </div>
         <div class="console-body" id="console-body"></div>
@@ -1731,1465 +592,68 @@
     </div>
   </div>
 
-  <!-- Add / Edit Custom Game Modal -->
-  <div id="game-modal-overlay">
-    <div class="game-modal">
+  <!-- COMMAND PALETTE (Ctrl+K) -->
+  <div class="modal-overlay" id="cmd-modal">
+    <div class="modal-card">
+      <input type="text" class="input full-w" id="cmd-input" placeholder="Type a command, tab, app, or game..." />
+      <div class="cmd-list" id="cmd-list"></div>
+    </div>
+  </div>
+
+  <!-- GAME ADD/EDIT & PROFILE MODAL -->
+  <div class="modal-overlay" id="game-modal">
+    <div class="modal-card">
       <h2 id="gm-title" data-i18n="gm_add_title">Add Custom Game</h2>
-      <div class="gm-field">
-        <label for="gm-name" data-i18n="gm_name_lbl">Game Name</label>
-        <input type="text" class="gm-input" id="gm-name" placeholder="e.g. GTA V, Cyberpunk 2077..." />
-      </div>
-      <div class="gm-field">
-        <label for="gm-exe" data-i18n="gm_exe_lbl">Executable (.exe)</label>
-        <div class="gm-input-row">
-          <input type="text" class="gm-input" id="gm-exe" placeholder="C:\Games\MyGame\game.exe" />
+      <div class="flex-col" id="gm-custom-fields">
+        <label class="panel-desc" data-i18n="gm_name_lbl">Game Name</label>
+        <input type="text" class="input" id="gm-name" />
+        <label class="panel-desc" data-i18n="gm_exe_lbl">Executable (.exe)</label>
+        <div class="flex-row">
+          <input type="text" class="input spacer" id="gm-exe" />
           <button type="button" class="btn btn-sm" id="gm-browse" data-i18n="btn_browse">Browse</button>
         </div>
+        <label class="panel-desc" data-i18n="gm_args_lbl">Launch Arguments</label>
+        <input type="text" class="input" id="gm-args" />
       </div>
-      <div class="gm-field">
-        <label for="gm-args" data-i18n="gm_args_lbl">Launch Arguments (optional)</label>
-        <input type="text" class="gm-input" id="gm-args" placeholder="-fullscreen -novid" />
+      <div class="flex-col">
+        <label class="panel-desc" data-i18n="gm_tags_lbl">Tags (comma separated)</label>
+        <input type="text" class="input" id="gm-tags" placeholder="Racing, Tank, FPS" />
+        <label class="panel-desc" data-i18n="gm_mod_lbl">Mod Folder</label>
+        <div class="flex-row">
+          <input type="text" class="input spacer" id="gm-mod" />
+          <button type="button" class="btn btn-sm" id="gm-browse-mod" data-i18n="btn_browse">Browse</button>
+        </div>
+        <label class="tray-toggle"><input type="checkbox" id="gm-pre-power" /><span data-i18n="gm_prelaunch_power">Pre-launch: Ultimate Power Plan</span></label>
+        <label class="tray-toggle"><input type="checkbox" id="gm-pre-browsers" /><span data-i18n="gm_prelaunch_browsers">Pre-launch: Close browsers</span></label>
       </div>
-      <div class="gm-actions">
+      <div class="flex-row">
+        <span class="spacer"></span>
         <button type="button" class="btn btn-sm" id="gm-cancel" data-i18n="btn_cancel">Cancel</button>
-        <button type="button" class="btn btn-primary btn-sm" id="gm-save" data-i18n="btn_save">Save Game</button>
+        <button type="button" class="btn btn-primary btn-sm" id="gm-save" data-i18n="btn_save">Save</button>
       </div>
     </div>
   </div>
 
-  <!-- Floating Help Tooltip -->
-  <div id="help-popover" role="tooltip"></div>
-
-  <!-- Forced GitHub Auto-Update Overlay -->
-  <div id="update-overlay">
-    <div class="update-box">
-      <img src="assets/icon.png" alt="Velt" />
+  <!-- AUTO-UPDATE MODAL -->
+  <div class="modal-overlay" id="update-overlay">
+    <div class="modal-card">
       <h2 data-i18n="upd_title">Update Available</h2>
-      <p data-i18n="upd_desc">A newer version of Velt is ready. Click below to download, replace the executable, and restart automatically.</p>
-      <div class="upd-ver-row">
-        <span style="color:var(--text-3);" id="upd-old-ver">--</span>
-        <span style="color:var(--text-2);">-&gt;</span>
-        <span style="color:var(--green); font-weight:700;" id="upd-new-ver">--</span>
+      <p class="panel-desc" data-i18n="upd_desc">Verified with SHA256 before launching.</p>
+      <div class="flex-row">
+        <span class="chip" id="upd-old-ver">--</span>
+        <span>→</span>
+        <span class="chip" id="upd-new-ver">--</span>
       </div>
-      <div class="upd-notes" id="upd-notes" style="display:none;"></div>
-      <div class="upd-prog-wrap" id="upd-prog-wrap">
+      <div class="list-box hidden" id="upd-notes"></div>
+      <div class="flex-col hidden" id="upd-prog-wrap">
         <div class="upd-prog-bar"><div class="upd-prog-fill" id="upd-prog-fill"></div></div>
-        <div class="upd-prog-text" id="upd-prog-text">Connecting...</div>
+        <div class="panel-desc" id="upd-prog-text">--</div>
       </div>
-      <div class="upd-err" id="upd-err"></div>
-      <button type="button" class="btn btn-primary" id="btn-install-update" style="width:100%; padding:10px;" data-i18n="upd_btn">Download &amp; Install Update</button>
+      <div class="panel-desc hidden" id="upd-err"></div>
+      <button type="button" class="btn btn-primary full-w" id="btn-install-update" data-i18n="upd_btn">Download &amp; Install Update</button>
     </div>
   </div>
 
-  <script>
-    /* ================= MODULAR I18N (EN DEFAULT + HU) ================= */
-    const I18N = {
-      en: {
-        nav_tools: 'Tools',
-        nav_spicetify: 'Spicetify ( Ad-free music listening )',
-        nav_system: 'System & Temp',
-        link_website: 'Website',
-        link_support: 'Support',
-        sp_title: 'Spicetify Manager',
-        sp_subtitle: 'Update, install, and manage your Spotify Spicetify client.',
-        btn_refresh: 'Refresh',
-        sp_upd_title: 'Update Spicetify',
-        sp_upd_desc: 'Runs the official update command in PowerShell with live output.',
-        btn_run_update: 'Run Update',
-        btn_stop: 'Stop',
-        act_backup_title: 'Backup & Apply',
-        act_upgrade_title: 'Upgrade CLI',
-        act_restore_title: 'Restore Original',
-        act_spotify_title: 'Launch Spotify',
-        inst_title: 'Install Spicetify (Official PowerShell Method)',
-        inst_desc: 'Download and install Spicetify CLI or Marketplace directly using the official spicetify.app script.',
-        btn_docs: 'Official Docs',
-        btn_inst_mkt: 'Install Marketplace',
-        btn_inst_cli: 'Install Spicetify',
-        btn_copy: 'Copy',
-        btn_copied: 'Copied',
-        btn_clear: 'Clear',
-        guide_1: 'Make sure you installed the standard Spotify desktop version from spotify.com (Microsoft Store version is not supported by Spicetify).',
-        guide_2: 'Open Spotify at least once and sign in so its local config files are created.',
-        guide_3: 'Click "Install Spicetify" above. It runs the official PowerShell script and installs Spicetify + Marketplace automatically.',
-        guide_4: 'After future Spotify updates, just click "Run Update" to reapply Spicetify.',
-        sys_title: 'System & Temp Cleaner',
-        sys_subtitle: 'Clean temporary Windows files and run basic maintenance tasks.',
-        btn_rescan: 'Rescan Temp',
-        temp_title: 'Windows Temp Folders',
-        temp_desc: 'Safely deletes unused files from %TEMP% and C:\\Windows\\Temp. Active files in use are automatically skipped.',
-        btn_open_folder: 'Open Folder',
-        btn_clean_temp: 'Clean Temp',
-        stat_size: 'Temp Size',
-        stat_files: 'Files Found',
-        maint_title: 'Basic Windows Utilities',
-        act_bin_title: 'Empty Recycle Bin',
-        act_dns_title: 'Flush DNS Cache',
-        act_exp_title: 'Restart Explorer',
-        act_dlspot_title: 'Download Spotify (Classic)',
-        console_ready: 'Ready',
-        console_running: 'Running',
-        console_done: 'Finished successfully',
-        console_failed: 'Finished with error',
-        cli_missing: 'Not installed',
-        spot_running: 'Running',
-        spot_stopped: 'Not running',
-        cleaning: 'Cleaning...',
-        nav_tweaks: 'Gaming & Privacy',
-        tw_title: 'Gaming & Privacy',
-        tw_subtitle: 'Essential Windows performance and privacy tweaks without bloat.',
-        tw_gaming_title: 'Gaming & Performance',
-        tw_privacy_title: 'Privacy',
-        act_power_title: 'Enable Ultimate Power Plan',
-        act_power_sub: 'Unlocks & activates max performance',
-        act_sticky_title: 'Disable Sticky Keys Hotkey',
-        act_sticky_sub: 'Stops the 5x Shift popup in games',
-        act_vencord_title: 'Install Vencord',
-        act_ads_title: 'Disable Windows Ads',
-        act_ads_sub: 'Removes Start & lockscreen suggestions',
-        act_tele_title: 'Disable Telemetry',
-        act_tele_sub: 'Reduces diagnostic data collection',
-        act_uefi_title: 'Reboot to UEFI / BIOS',
-        act_uefi_confirm: 'Click again to reboot now!',
-        act_stop_title: 'STOP PC',
-        act_stop_confirm: 'Click again to stop PC now!',
-        nav_apps: 'Apps',
-        apps_title: 'Apps Manager',
-        apps_subtitle: 'Install or uninstall essential apps via winget, and remove preinstalled bloat.',
-        apps_lib_title: 'Essential App Library',
-        apps_lib_desc: 'One-click install or uninstall using Windows Package Manager (winget).',
-        btn_install: 'Install',
-        btn_uninstall: 'Uninstall',
-        search_placeholder: 'Search apps...',
-        bloat_title: 'Remove Windows Bloatware',
-        bloat_desc: 'Safely removes common preinstalled Windows Store apps for the current user.',
-        bloat_bing: 'Bing News & Weather',
-        bloat_solitaire: 'Solitaire Collection',
-        bloat_feedback: 'Feedback Hub & Tips',
-        prefetch_title: 'Windows Prefetch Folder',
-        prefetch_desc: 'Clears cached app launch data from C:\Windows\Prefetch (requires Administrator privileges).',
-        btn_clean_prefetch: 'Clean Prefetch',
-        stat_prefetch_size: 'Prefetch Size',
-        admin_required: 'Admin required',
-        upd_title: 'Update Available',
-        upd_desc: 'A newer version of Velt is ready. Click below to download, replace the executable, and restart automatically.',
-        upd_btn: 'Download & Install Update',
-        upd_retry: 'Retry Update',
-        upd_installing_btn: 'Updating...',
-        upd_checking: 'Checking...',
-        upd_latest: 'Up to date',
-        upd_connecting: 'Connecting to GitHub...',
-        upd_installing: 'Replacing executable and restarting...',
-        help_sp_upd: 'Updates Spicetify themes and extensions and refreshes your patched Spotify client after Spotify updates.',
-        help_sp_backup: 'Creates a fresh backup of your current Spotify files and reapplies Spicetify. Use this if Spotify looks unpatched after a major update.',
-        help_sp_upgrade: 'Upgrades the Spicetify command-line tool itself to the newest release.',
-        help_sp_restore: 'Removes all Spicetify modifications and restores Spotify back to its original factory state.',
-        help_sp_launch: 'Opens the installed Spotify desktop app directly.',
-        help_sp_install: 'Runs the official spicetify.app PowerShell installer. Only works with the standard Spotify installer (not the Microsoft Store app).',
-        help_power: 'Unlocks and activates Windows Ultimate Performance power plan to minimize CPU throttling and micro-stutters while gaming.',
-        help_sticky: 'Disables the 5x Shift Sticky Keys, Toggle Keys, and Filter Keys popup shortcuts so they never interrupt your games.',
-        help_vencord: 'Downloads and runs the official Vencord CLI installer to patch your desktop Discord client with plugins and themes.',
-        help_ads: 'Turns off Windows Start menu app suggestions, lockscreen tips, and personalized advertising ID tracking.',
-        help_tele: 'Disables user-level tailored experiences and diagnostic typing collection. Run Velt as Administrator to also set the system-wide policy.',
-        help_apps_lib: 'Installs or uninstalls trusted apps cleanly via Windows built-in winget package manager without manual browser downloads.',
-        help_bloat: 'Removes preinstalled Microsoft Store bloat apps for your user account without touching core Windows system components.',
-        help_temp: 'Deletes leftover temporary files from %TEMP% and C:\Windows\Temp to free up disk space. Files currently in use are safely skipped.',
-        help_prefetch: 'Clears Windows Prefetch cache files in C:\Windows\Prefetch. Requires running Velt as Administrator; Windows will rebuild active entries automatically.',
-        help_bin: 'Permanently empties all items currently sitting in the Windows Recycle Bin.',
-        help_dns: 'Clears the local Windows DNS resolver cache. Useful if websites fail to load or after changing network/DNS settings.',
-        help_explorer: 'Quickly restarts explorer.exe to fix frozen taskbar, stuck icons, or missing desktop elements without rebooting your PC.',
-        help_dlspot: 'Opens the official Spotify download page so you can get the classic desktop version required by Spicetify.',
-        help_uefi: 'Restarts your PC directly into the motherboard UEFI / BIOS setup menu. Requires two clicks to prevent accidental restarts.',
-        help_stop: 'Stops your PC immediately. Requires two clicks to prevent accidental shutdowns.',
-        btn_clear_sel: 'Clear Selection',
-        btn_install_selected: 'Install Selected',
-        ninite_selected: 'selected',
-        cat_browser: 'Web Browsers',
-        cat_gaming: 'Gaming & Messaging',
-        cat_media: 'Media & Streaming',
-        cat_utility: 'Compression & Utilities',
-        cat_dev: 'Developer Tools',
-        nav_setup: 'Quick Setup',
-        qs_title: 'Quick Setup & Everyday Tools',
-        qs_subtitle: 'Set up a fresh Windows PC in minutes and keep everything updated with one click.',
-        btn_upgrade_all: 'Update All Apps',
-        qs_packs_title: 'First-Time PC Packs',
-        qs_packs_desc: 'Pick a preset bundle to select or install essential software all at once.',
-        btn_select_pack: 'Review in Apps',
-        btn_install_pack: 'Install Pack',
-        qs_rt_title: 'Essential Windows Runtimes',
-        qs_rt_desc: 'Prevents missing DLL errors in games and apps on a fresh Windows install.',
-        act_vcredist_title: 'Visual C++ Redistributable',
-        act_dotnet_title: '.NET 8 Desktop Runtime',
-        act_directx_title: 'DirectX Runtime',
-        act_upgall_title: 'Update All Installed Apps',
-        qs_daily_title: 'Everyday Helpers & Diagnostics',
-        act_rp_title: 'Create Restore Point',
-        act_netrep_title: 'Network Repair',
-        act_sfc_title: 'Repair Windows Files',
-        act_cleanmgr_title: 'Windows Disk Cleanup',
-        act_startup_title: 'Startup Apps Manager',
-        act_winapps_title: 'Installed Apps Settings',
-        help_qs_packs: 'Ready-made app bundles for fresh Windows installs. Install immediately or click Review to customize your selection in the Apps tab.',
-        help_qs_runtimes: 'Core Microsoft libraries required by most PC games, emulators, and desktop apps.',
-        help_vcredist: 'Installs Microsoft Visual C++ 2015-2022 Redistributable (x64 & x86). Fixes missing VCRUNTIME140.dll and MSVCP140.dll errors.',
-        help_dotnet: 'Installs .NET 8 Desktop Runtime required by modern Windows utilities and desktop apps.',
-        help_directx: 'Installs legacy DirectX runtime libraries needed by many PC games.',
-        help_upgall: 'Runs winget upgrade --all to update all supported programs on your PC to their latest versions in one go.',
-        help_rp: 'Creates a Windows System Restore Point so you can roll back safely if you ever want to undo system tweaks (requires Administrator).',
-        help_netrep: 'Flushes the DNS cache and resets Windows Winsock network sockets to fix connection drops or browser loading issues.',
-        help_sfc: 'Runs Windows System File Checker (sfc /scannow) to detect and repair corrupted Windows system files (requires Administrator).',
-        help_cleanmgr: 'Opens the built-in Windows Disk Cleanup utility to remove old Windows Update files and system caches.',
-        help_startup: 'Opens Windows Startup Apps settings so you can disable slow background apps and speed up PC boot time.',
-        help_winapps: 'Opens Windows Installed Apps settings for managing or uninstalling any program on your PC.',
-        store_title: 'Universal App Store (Winget Search)',
-        store_desc: 'Search and install almost any Windows app (10,000+ packages from Winget & Microsoft Store).',
-        store_ready: '10,000+ apps',
-        store_placeholder: 'Search any app (e.g. Blender, Telegram, Minecraft, Rufus)...',
-        btn_search: 'Search',
-        store_searching: 'Searching Winget catalog...',
-        store_no_results: 'No matching packages found. Try a shorter or different keyword.',
-        store_results_count: 'results',
-        help_winget_store: 'Works like UniGetUI / WingetUI: searches the entire official Windows Package Manager (winget + Microsoft Store) catalog so you can install or uninstall virtually any Windows app with one click.',
-        nav_games: 'Games',
-        games_title: 'Games Launcher',
-        games_subtitle: 'Auto-detects installed games from Steam, Epic, Ubisoft, GOG, EA, Battle.net & Riot, or add your own .exe games.',
-        btn_rescan_games: 'Rescan Games',
-        btn_add_game: '+ Add Game',
-        flt_all: 'All',
-        flt_custom: 'Custom',
-        flt_other: 'EA / B.net',
-        game_search_placeholder: 'Search games...',
-        btn_play: 'Play',
-        btn_edit: 'Edit',
-        btn_delete: 'Delete',
-        games_scanning: 'Scanning installed games...',
-        games_empty: 'No games found in this category. Click "+ Add Game" to add any .exe manually.',
-        gm_add_title: 'Add Custom Game',
-        gm_edit_title: 'Edit Custom Game',
-        gm_name_lbl: 'Game Name',
-        gm_exe_lbl: 'Executable (.exe)',
-        gm_args_lbl: 'Launch Arguments (optional)',
-        btn_browse: 'Browse',
-        btn_cancel: 'Cancel',
-        btn_save: 'Save Game',
-        help_games: 'Automatically scans your PC for installed Steam, Epic Games, Ubisoft Connect, GOG, EA App, Battle.net, and Riot Games titles so you can launch them in one click. You can also add, rename, and launch any custom .exe game.',
-        btn_relaunch_admin: 'Restart as Admin',
-        admin_warn_qs: 'Administrator privileges are required for Restore Point and SFC (/scannow).',
-        admin_warn_tele: 'Run as Administrator to also apply the system-wide Telemetry policy.',
-        admin_warn_prefetch: 'Administrator privileges are required to scan and clean C:\\Windows\\Prefetch.',
-        upd_verifying: 'Verifying SHA256 checksum...'
-      },
-      hu: {
-        nav_tools: 'Eszközök',
-        nav_spicetify: 'Spicetify ( Reklám nélküli zenehalgatás )',
-        nav_system: 'Rendszer & Temp',
-        link_website: 'Weboldal',
-        link_support: 'Támogatás',
-        sp_title: 'Spicetify Kezelő',
-        sp_subtitle: 'Spotify Spicetify frissítése, telepítése és kezelése.',
-        btn_refresh: 'Frissítés',
-        sp_upd_title: 'Spicetify Frissítés',
-        sp_upd_desc: 'Lefuttatja a hivatalos PowerShell frissítési parancsot élő kimenettel.',
-        btn_run_update: 'Frissítés indítása',
-        btn_stop: 'Leállítás',
-        act_backup_title: 'Backup & Apply',
-        act_upgrade_title: 'CLI Frissítése',
-        act_restore_title: 'Gyári visszaállítás',
-        act_spotify_title: 'Spotify indítása',
-        inst_title: 'Spicetify telepítése (Hivatalos PowerShell módszer)',
-        inst_desc: 'Töltsd le és telepítsd a Spicetify CLI-t vagy a Marketplace-t közvetlenül a hivatalos spicetify.app szkripttel.',
-        btn_docs: 'Hivatalos leírás',
-        btn_inst_mkt: 'Marketplace telepítés',
-        btn_inst_cli: 'Spicetify telepítése',
-        btn_copy: 'Másolás',
-        btn_copied: 'Másolva',
-        btn_clear: 'Törlés',
-        guide_1: 'Győződj meg róla, hogy a spotify.com-ról letöltött sima Spotify van fent (a Microsoft Store-os verziót a Spicetify nem támogatja).',
-        guide_2: 'Indítsd el egyszer a Spotify-t és lépj be, hogy létrejöjjenek a helyi konfigurációs fájljai.',
-        guide_3: 'Kattints fenn a "Spicetify telepítése" gombra — lefuttatja a hivatalos PowerShell szkriptet és felrakja a Marketplace-t is.',
-        guide_4: 'Későbbi Spotify frissítések után elég a "Frissítés indítása" gombra kattintani.',
-        sys_title: 'Rendszer & Temp Tisztító',
-        sys_subtitle: 'Ideiglenes Windows fájlok törlése és alap karbantartási funkciók.',
-        btn_rescan: 'Újraszkennelés',
-        temp_title: 'Windows Temp mappák',
-        temp_desc: 'Biztonságosan törli a felesleges fájlokat a %TEMP% és C:\\Windows\\Temp mappákból. A használatban lévő fájlokat automatikusan kihagyja.',
-        btn_open_folder: 'Mappa megnyitása',
-        btn_clean_temp: 'Temp törlése',
-        stat_size: 'Temp mérete',
-        stat_files: 'Talált fájlok',
-        maint_title: 'Alap Windows eszközök',
-        act_bin_title: 'Lomtár ürítése',
-        act_dns_title: 'DNS gyorsítótár ürítése',
-        act_exp_title: 'Explorer újraindítása',
-        act_dlspot_title: 'Spotify letöltése (Classic)',
-        console_ready: 'Készen áll',
-        console_running: 'Folyamatban',
-        console_done: 'Sikeresen lefutott',
-        console_failed: 'Hibával leállt',
-        cli_missing: 'Nincs telepítve',
-        spot_running: 'Fut',
-        spot_stopped: 'Nem fut',
-        cleaning: 'Törlés folyamatban...',
-        nav_tweaks: 'Gaming & Adatvédelem',
-        tw_title: 'Gaming & Adatvédelem',
-        tw_subtitle: 'Fontos Windows teljesítmény- és adatvédelmi beállítások felesleges sallangok nélkül.',
-        tw_gaming_title: 'Gaming & Teljesítmény',
-        tw_privacy_title: 'Adatvédelem',
-        act_power_title: 'Ultimate Power Plan bekapcsolása',
-        act_power_sub: 'Maximális teljesítmény energiagazdálkodás',
-        act_sticky_title: 'Beragadó billentyűk tiltása',
-        act_sticky_sub: 'Kikapcsolja a 5x Shift felugrót játékban',
-        act_vencord_title: 'Vencord telepítése',
-        act_ads_title: 'Windows reklámok kikapcsolása',
-        act_ads_sub: 'Start menü és zárolási tippek tiltása',
-        act_tele_title: 'Telemetria csökkentése',
-        act_tele_sub: 'Diagnosztikai adatgyűjtés korlátozása',
-        act_uefi_title: 'Újraindítás UEFI / BIOS-ba',
-        act_uefi_confirm: 'Kattints még egyszer az újraindításhoz!',
-        act_stop_title: 'PC LEÁLLÍTÁSA',
-        act_stop_confirm: 'Kattints még egyszer a leállításhoz!',
-        nav_apps: 'Alkalmazások',
-        apps_title: 'Alkalmazáskezelő',
-        apps_subtitle: 'Fontos programok telepítése vagy törlése winget-tel, és felesleges Windows appok eltávolítása.',
-        apps_lib_title: 'Alkalmazás könyvtár',
-        apps_lib_desc: 'Egykattintásos telepítés vagy eltávolítás a Windows Package Manager (winget) segítségével.',
-        btn_install: 'Telepítés',
-        btn_uninstall: 'Törlés',
-        search_placeholder: 'App keresése...',
-        bloat_title: 'Windows Bloatware eltávolítása',
-        bloat_desc: 'Biztonságosan törli a felesleges gyári Windows Store alkalmazásokat az aktuális felhasználónál.',
-        bloat_bing: 'Bing Hírek & Időjárás',
-        bloat_solitaire: 'Solitaire Collection',
-        bloat_feedback: 'Visszajelzési központ & Tippek',
-        prefetch_title: 'Windows Prefetch mappa',
-        prefetch_desc: 'Törli a gyorsítótárazott indítási fájlokat a C:\Windows\Prefetch mappából (Rendszergazdai jog szükséges).',
-        btn_clean_prefetch: 'Prefetch törlése',
-        stat_prefetch_size: 'Prefetch mérete',
-        admin_required: 'Admin jog kell',
-        upd_title: 'Frissítés érhető el',
-        upd_desc: 'Megjelent a Velt újabb verziója. Kattints az alábbi gombra a letöltéshez — az app magától kicseréli az .exe-t és újraindul.',
-        upd_btn: 'Frissítés letöltése és telepítése',
-        upd_retry: 'Frissítés újrapróbálása',
-        upd_installing_btn: 'Frissítés folyamatban...',
-        upd_checking: 'Ellenőrzés...',
-        upd_latest: 'Naprakész',
-        upd_connecting: 'Kapcsolódás a GitHub szerverhez...',
-        upd_installing: 'Csere és újraindítás folyamatban...',
-        help_sp_upd: 'Frissíti a Spicetify témákat/bővítményeket és újratölti a patchelt Spotify felületet egy Spotify frissítés után.',
-        help_sp_backup: 'Új biztonsági mentést készít a jelenlegi Spotify fájlokról és újra alkalmazza a Spicetify-t. Akkor használd, ha nagyobb Spotify frissítés után eltűnt a téma.',
-        help_sp_upgrade: 'Magát a Spicetify parancssori programot (CLI) frissíti a legújabb kiadásra.',
-        help_sp_restore: 'Eltávolítja a Spicetify módosításokat és visszaállítja a Spotify-t a gyári állapotára.',
-        help_sp_launch: 'Közvetlenül elindítja a gépre telepített Spotify alkalmazást.',
-        help_sp_install: 'Lefuttatja a hivatalos spicetify.app PowerShell telepítőt. Csak a spotify.com-ról letöltött sima verzióval működik (Microsoft Store-ossal nem).',
-        help_power: 'Feloldja és aktiválja a Windows rejtett Ultimate Performance energiagazdálkodási sémáját a játék közbeni akadások csökkentésére.',
-        help_sticky: 'Kikapcsolja az 5x Shift beragadó billentyűk (Sticky/Toggle/Filter Keys) felugró ablakát, hogy játék közben ne dobjon ki az asztalra.',
-        help_vencord: 'Letölti és lefuttatja a hivatalos Vencord CLI telepítőt, amivel pluginokat és témákat adhatsz a Discordhoz.',
-        help_ads: 'Kikapcsolja a Windows Start menüs alkalmazásajánlókat, a zárolási képernyős tippeket és a reklámazonosítót.',
-        help_tele: 'Korlátozza a Windows diagnosztikai adatgyűjtését és tippjeit. Rendszergazdaként futtatva a rendszerszintű házirendet is beállítja.',
-        help_apps_lib: 'A Windows beépített winget csomagkezelőjével telepíti vagy törli a kiválasztott programokat böngészős letöltögetés nélkül.',
-        help_bloat: 'Eltávolítja a felesleges gyári Microsoft Store alkalmazásokat a fiókodból anélkül, hogy fontos Windows rendszerelemeket bántana.',
-        help_temp: 'Törli a felgyülemlett ideiglenes fájlokat a %TEMP% és C:\Windows\Temp mappákból. A használatban lévő fájlokat biztonságosan kihagyja.',
-        help_prefetch: 'Üríti a C:\Windows\Prefetch mappát. Rendszergazdai futtatást igényel; a Windows később magától újraépíti a használt gyorsítótárat.',
-        help_bin: 'Véglegesen kiüríti a Windows Lomtár teljes tartalmát.',
-        help_dns: 'Kiüríti a Windows helyi DNS gyorsítótárát. Hasznos, ha weboldalak nem töltenek be vagy DNS-t váltottál.',
-        help_explorer: 'Gyorsan újraindítja az explorer.exe folyamatot — megoldja a lefagyott tálcát vagy eltűnt ikonokat gépújraindítás nélkül.',
-        help_dlspot: 'Megnyitja a hivatalos Spotify letöltési oldalt, ahonnan a Spicetify-kompatibilis klasszikus telepítőt szerezheted be.',
-        help_uefi: 'Közvetlenül az alaplap UEFI / BIOS menüjébe indítja újra a gépet. Két kattintást kér a véletlen újraindítás ellen.',
-        help_stop: 'Közvetlenül leállítja a gépet. Két kattintást kér a véletlen leállítás ellen.',
-        btn_clear_sel: 'Kijelölés törlése',
-        btn_install_selected: 'Kijelöltek telepítése',
-        ninite_selected: 'kijelölve',
-        cat_browser: 'Böngészők',
-        cat_gaming: 'Gaming & Kommunikáció',
-        cat_media: 'Média & Stream',
-        cat_utility: 'Tömörítők & Eszközök',
-        cat_dev: 'Fejlesztői eszközök',
-        nav_setup: 'Első telepítés',
-        qs_title: 'Első telepítés & Napi eszközök',
-        qs_subtitle: 'Friss Windows gyors belövése percek alatt és minden program frissítése egy kattintással.',
-        btn_upgrade_all: 'Összes app frissítése',
-        qs_packs_title: 'Kezdőcsomagok új Windowsra',
-        qs_packs_desc: 'Válassz egy előre összeállított csomagot, és telepítsd az összes fontos programot egyszerre.',
-        btn_select_pack: 'Kijelölés (Apps)',
-        btn_install_pack: 'Csomag telepítése',
-        qs_rt_title: 'Fontos Windows futtatókörnyezetek',
-        qs_rt_desc: 'Megelőzi a hiányzó DLL hibákat játékoknál és programoknál friss Windows telepítés után.',
-        act_vcredist_title: 'Visual C++ Redistributable',
-        act_dotnet_title: '.NET 8 Desktop Runtime',
-        act_directx_title: 'DirectX Runtime',
-        act_upgall_title: 'Összes telepített app frissítése',
-        qs_daily_title: 'Hasznos napi eszközök & Javítás',
-        act_rp_title: 'Visszaállítási pont létrehozása',
-        act_netrep_title: 'Hálózat javítása',
-        act_sfc_title: 'Windows rendszerfájlok javítása',
-        act_cleanmgr_title: 'Windows Lemezkarbantartó',
-        act_startup_title: 'Indítópult (Startup) kezelése',
-        act_winapps_title: 'Telepített alkalmazások',
-        help_qs_packs: 'Előre összeállított programcsomagok friss Windowsra. Azonnal telepítheted őket, vagy a Kijelölés gombbal átdobhatod az Apps fülre finomhangoláshoz.',
-        help_qs_runtimes: 'Alapvető Microsoft csomagok, amiket a legtöbb PC-s játék és program megkövetel.',
-        help_vcredist: 'Telepíti a Visual C++ 2015-2022 csomagot (x64 és x86). Megoldja a hiányzó VCRUNTIME140.dll és MSVCP140.dll hibákat.',
-        help_dotnet: 'Telepíti a .NET 8 Desktop Runtime-ot, amelyet sok modern Windows alkalmazás igényel.',
-        help_directx: 'Telepíti a régebbi DirectX fájlokat, amik sok játéknál kellenek friss rendszeren.',
-        help_upgall: 'Lefuttatja a winget upgrade --all parancsot, ami egyszerre frissíti az összes támogatott programot a gépeden.',
-        help_rp: 'Készít egy Windows rendszer-visszaállítási pontot, így bármikor biztonságosan visszatérhetsz módosítások előtt (Rendszergazdai jog kell).',
-        help_netrep: 'Üríti a DNS gyorsítótárat és alaphelyzetbe állítja a Winsock hálózati réteget internet- vagy betöltési hibák esetén.',
-        help_sfc: 'Lefuttatja a Windows System File Checker (sfc /scannow) vizsgálatot a sérült rendszerfájlok javításához (Rendszergazdai jog kell).',
-        help_cleanmgr: 'Megnyitja a beépített Windows Lemezkarbantartót (pl. régi Windows Update fájlok törléséhez).',
-        help_startup: 'Megnyitja a Windows Indítópult beállításait, ahol kikapcsolhatod a gép indulását lassító programokat.',
-        help_winapps: 'Megnyitja a Windows Telepített alkalmazások listáját bármelyik program gyors kezeléséhez.',
-        store_title: 'Minden App Kereső (Winget Áruház)',
-        store_desc: 'Keress és telepíts szinte bármilyen Windows programot (10 000+ csomag a Winget és Microsoft Store katalógusból).',
-        store_ready: '10 000+ app',
-        store_placeholder: 'Keress bármilyen programra (pl. Blender, Telegram, Minecraft, Rufus)...',
-        btn_search: 'Keresés',
-        store_searching: 'Keresés a Winget katalógusban...',
-        store_no_results: 'Nem található ilyen csomag. Próbálj rövidebb vagy angol keresőszót.',
-        store_results_count: 'találat',
-        help_winget_store: 'Úgy működik, mint a UniGetUI / WingetUI: a teljes hivatalos Windows csomagkezelő (winget + Microsoft Store) adatbázisában keres, így szinte bármilyen programot 1 kattintással felrakhatsz vagy törölhetsz.',
-        nav_games: 'Játékok',
-        games_title: 'Játékindító (Games)',
-        games_subtitle: 'Automatikusan érzékeli a telepített Steam, Epic, Ubisoft, GOG, EA, Battle.net és Riot játékokat, és saját .exe játékot is hozzáadhatsz.',
-        btn_rescan_games: 'Újraszkennelés',
-        btn_add_game: '+ Játék hozzáadása',
-        flt_all: 'Összes',
-        flt_custom: 'Saját',
-        flt_other: 'EA / B.net',
-        game_search_placeholder: 'Játék keresése...',
-        btn_play: 'Indítás',
-        btn_edit: 'Szerkesztés',
-        btn_delete: 'Törlés',
-        games_scanning: 'Telepített játékok keresése...',
-        games_empty: 'Nem található játék ebben a kategóriában. Kattints a "+ Játék hozzáadása" gombra bármelyik .exe felvételéhez.',
-        gm_add_title: 'Saját játék hozzáadása',
-        gm_edit_title: 'Saját játék szerkesztése',
-        gm_name_lbl: 'Játék neve',
-        gm_exe_lbl: 'Indítófájl (.exe)',
-        gm_args_lbl: 'Indítási paraméterek (opcionális)',
-        btn_browse: 'Tallózás',
-        btn_cancel: 'Mégse',
-        btn_save: 'Mentés',
-        help_games: 'Automatikusan megkeresi a gépeden a Steam, Epic Games, Ubisoft Connect, GOG, EA App, Battle.net és Riot játékokat, hogy 1 kattintással elindíthasd őket. Emellett bármilyen saját .exe játékot felvehetsz, átnevezhetsz és elindíthatsz.',
-        btn_relaunch_admin: 'Újraindítás adminként',
-        admin_warn_qs: 'A Visszaállítási pont és az SFC (/scannow) futtatásához rendszergazdai jog szükséges.',
-        admin_warn_tele: 'Rendszergazdaként futtatva a rendszerszintű Telemetria házirend is alkalmazható.',
-        admin_warn_prefetch: 'A C:\\Windows\\Prefetch mappa vizsgálatához és törléséhez rendszergazdai jog szükséges.',
-        upd_verifying: 'SHA256 ellenőrzőösszeg vizsgálata...'
-      }
-    };
-
-    let currentLang = localStorage.getItem('velt_lang') || 'en';
-    if (!I18N[currentLang]) currentLang = 'en';
-
-    let appLinks = {
-      github: 'https://github.com/dopontmy',
-      website: 'https://velt.hu',
-      support: 'https://github.com/dopontmy',
-      spicetifyDocs: 'https://spicetify.app/docs/getting-started',
-      spotifyDownload: 'https://www.spotify.com/download/windows/'
-    };
-
-    let isRunning = false;
-    let rawLogs = [];
-    let lastEnv = null;
-
-    const consoleBody = document.getElementById('console-body');
-    const consoleDot = document.getElementById('console-dot');
-    const consoleStatusText = document.getElementById('console-status-text');
-    const btnMainUpdate = document.getElementById('btn-main-update');
-    const btnStop = document.getElementById('btn-stop');
-    const btnCleanTemp = document.getElementById('btn-clean-temp');
-    const actionElements = Array.from(document.querySelectorAll('[data-action]'));
-
-    function t(key) {
-      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
-    }
-
-    function applyLanguage(lang) {
-      currentLang = I18N[lang] ? lang : 'en';
-      localStorage.setItem('velt_lang', currentLang);
-      document.documentElement.lang = currentLang;
-
-      document.getElementById('lang-en').classList.toggle('active', currentLang === 'en');
-      document.getElementById('lang-hu').classList.toggle('active', currentLang === 'hu');
-
-      document.querySelectorAll('[data-i18n]').forEach((el) => {
-        const key = el.getAttribute('data-i18n');
-        el.textContent = t(key);
-      });
-
-      const searchEl = document.getElementById('app-search');
-      if (searchEl) searchEl.placeholder = t('search_placeholder');
-      const storeEl = document.getElementById('winget-store-input');
-      if (storeEl) storeEl.placeholder = t('store_placeholder');
-      const gameSearchEl = document.getElementById('game-search');
-      if (gameSearchEl) gameSearchEl.placeholder = t('game_search_placeholder');
-      renderGamesGrid();
-      renderAppLibrary();
-      renderSetupPresets();
-      if (lastEnv) renderEnv(lastEnv);
-    }
-
-    /* ================= WINDOW CONTROLS & NAVIGATION ================= */
-    document.getElementById('btn-min').onclick = () => window.velt.window.minimize();
-    document.getElementById('btn-max').onclick = () => window.velt.window.toggleMaximize();
-    document.getElementById('btn-close').onclick = () => window.velt.window.close();
-
-    document.getElementById('lang-en').onclick = () => applyLanguage('en');
-    document.getElementById('lang-hu').onclick = () => applyLanguage('hu');
-
-    document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.dataset.tab;
-        document.querySelectorAll('.nav-btn[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-        document.querySelectorAll('.view-pane').forEach((v) => v.classList.toggle('active', v.id === 'view-' + target));
-        if (target === 'system') { refreshTempStats(); refreshPrefetchStats(); }
-        if (target === 'games' && !gamesLoadedOnce) { scanGamesLibrary(); }
-      });
-    });
-
-    /* ================= LINKS ================= */
-    document.getElementById('link-github').onclick = () => window.velt.openExternal(appLinks.github);
-    document.getElementById('link-website').onclick = () => window.velt.openExternal(appLinks.website);
-    document.getElementById('link-support').onclick = () => window.velt.openExternal(appLinks.support);
-    document.getElementById('btn-docs').onclick = () => window.velt.openExternal(appLinks.spicetifyDocs);
-    document.getElementById('btn-dl-spotify').onclick = () => window.velt.openExternal(appLinks.spotifyDownload);
-    document.getElementById('btn-open-spotify').onclick = () => {
-      window.velt.openSpotify();
-      appendLog('Launched Spotify (spotify:)', 'meta');
-    };
-    document.getElementById('btn-open-temp').onclick = () => window.velt.openTempFolder();
-
-    /* ================= CONSOLE ================= */
-    function nowTime() {
-      return new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    }
-
-    function appendLog(text, stream = 'stdout') {
-      const ts = nowTime();
-      rawLogs.push(`[${ts}] ${text}`);
-      const row = document.createElement('div');
-      row.className = 'log-line';
-
-      const tSpan = document.createElement('span');
-      tSpan.className = 'log-t';
-      tSpan.textContent = ts;
-
-      const mSpan = document.createElement('span');
-      mSpan.className = 'log-' + stream;
-      mSpan.textContent = text;
-
-      row.appendChild(tSpan);
-      row.appendChild(mSpan);
-      consoleBody.appendChild(row);
-      consoleBody.scrollTop = consoleBody.scrollHeight;
-    }
-
-    document.getElementById('btn-clear-log').onclick = () => {
-      consoleBody.innerHTML = '';
-      rawLogs = [];
-    };
-
-    document.getElementById('btn-copy-log').onclick = async () => {
-      if (!rawLogs.length) return;
-      try {
-        await navigator.clipboard.writeText(rawLogs.join('\n'));
-        const b = document.getElementById('btn-copy-log');
-        b.textContent = t('btn_copied');
-        setTimeout(() => { b.textContent = t('btn_copy'); }, 1500);
-      } catch {}
-    };
-
-    document.getElementById('btn-copy-install').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(document.getElementById('official-install-cmd').textContent.trim());
-        const b = document.getElementById('btn-copy-install');
-        b.textContent = t('btn_copied');
-        setTimeout(() => { b.textContent = t('btn_copy'); }, 1500);
-      } catch {}
-    };
-
-    /* ================= ENVIRONMENT & TEMP ================= */
-    function renderEnv(res) {
-      lastEnv = res;
-      const dotCli = document.getElementById('dot-cli');
-      const txtCli = document.getElementById('txt-cli');
-      const dotSpot = document.getElementById('dot-spot');
-      const txtSpot = document.getElementById('txt-spot');
-
-      if (res.spicetifyInstalled) {
-        dotCli.className = 'dot ok';
-        txtCli.textContent = `CLI: v${res.spicetifyVersion}`;
-      } else {
-        dotCli.className = 'dot err';
-        txtCli.textContent = `CLI: ${t('cli_missing')}`;
-      }
-
-      if (res.spotifyRunning) {
-        dotSpot.className = 'dot ok';
-        txtSpot.textContent = `Spotify: ${t('spot_running')}`;
-      } else {
-        dotSpot.className = 'dot warn';
-        txtSpot.textContent = `Spotify: ${t('spot_stopped')}`;
-      }
-    }
-
-    async function refreshEnv() {
-      const res = await window.velt.checkEnv();
-      renderEnv(res);
-    }
-
-    async function refreshTempStats() {
-      document.getElementById('temp-size').textContent = '...';
-      document.getElementById('temp-files').textContent = '...';
-      const res = await window.velt.scanTemp();
-      if (res && res.ok) {
-        const mbNum = res.bytes / (1024 * 1024);
-        const formattedSize = mbNum >= 1024
-          ? `${(mbNum / 1024).toFixed(2)} GB`
-          : `${mbNum.toFixed(1)} MB`;
-        document.getElementById('temp-size').textContent = formattedSize;
-        document.getElementById('temp-files').textContent = String(res.files);
-      }
-    }
-
-    document.getElementById('btn-env-refresh').onclick = refreshEnv;
-    document.getElementById('btn-temp-rescan').onclick = () => {
-      refreshTempStats();
-      refreshPrefetchStats();
-    };
-
-    btnCleanTemp.onclick = async () => {
-      if (isRunning) return;
-      btnCleanTemp.disabled = true;
-      consoleDot.className = 'dot warn';
-      consoleStatusText.textContent = t('cleaning');
-      await window.velt.cleanTemp();
-      btnCleanTemp.disabled = false;
-      consoleDot.className = 'dot ok';
-      consoleStatusText.textContent = t('console_done');
-      refreshTempStats();
-    };
-
-    /* ================= POWERSHELL ACTIONS ================= */
-    function setBusy(busy, label = '') {
-      isRunning = busy;
-      btnMainUpdate.disabled = busy;
-      btnCleanTemp.disabled = busy;
-      const btnCleanPref = document.getElementById('btn-clean-prefetch');
-      if (btnCleanPref) btnCleanPref.disabled = busy;
-      btnStop.style.display = busy ? 'inline-flex' : 'none';
-      actionElements.forEach((el) => { el.disabled = busy; });
-      document.querySelectorAll('.app-winget-btn').forEach((el) => { el.disabled = busy; });
-      const btnNI = document.getElementById('btn-ninite-install');
-      if (btnNI) btnNI.disabled = busy || selectedAppIds.size === 0;
-      document.querySelectorAll('.preset-install-btn').forEach((el) => { el.disabled = busy; });
-      document.querySelectorAll('.store-action-btn').forEach((el) => { el.disabled = busy; });
-      if (busy) {
-        consoleDot.className = 'dot warn';
-        consoleStatusText.textContent = label || t('console_running');
-      }
-    }
-
-    async function runAction(actionId) {
-      if (isRunning) return;
-      const res = await window.velt.runAction(actionId);
-      if (res && !res.ok && res.error) {
-        appendLog(res.error, 'stderr');
-      }
-    }
-
-    btnMainUpdate.onclick = () => runAction('spicetify_update');
-    btnStop.onclick = () => window.velt.cancelAction();
-    actionElements.forEach((el) => {
-      el.addEventListener('click', () => runAction(el.dataset.action));
-    });
-
-    window.velt.onOutput((data) => {
-      appendLog(data.text, data.stream || 'stdout');
-    });
-
-    window.velt.onStatus((st) => {
-      if (st.running) {
-        setBusy(true, `${t('console_running')}: ${st.command}`);
-      } else {
-        setBusy(false);
-        const sec = ((st.durationMs || 0) / 1000).toFixed(1);
-        if (st.success) {
-          consoleDot.className = 'dot ok';
-          consoleStatusText.textContent = `${t('console_done')} (${sec}s)`;
-          appendLog(`Exit code 0 (${sec}s)`, 'ok');
-        } else {
-          consoleDot.className = 'dot err';
-          consoleStatusText.textContent = `${t('console_failed')} (code ${st.code})`;
-          appendLog(`Exit code ${st.code}`, 'stderr');
-        }
-        refreshEnv();
-      }
-    });
-
-    let uefiConfirmPending = false;
-    const btnRebootUefi = document.getElementById('btn-reboot-uefi');
-    const uefiTitle = document.getElementById('uefi-title');
-    btnRebootUefi.addEventListener('click', () => {
-      if (isRunning) return;
-      if (!uefiConfirmPending) {
-        uefiConfirmPending = true;
-        uefiTitle.textContent = t('act_uefi_confirm');
-        btnRebootUefi.style.borderColor = '#f85149';
-        setTimeout(() => {
-          uefiConfirmPending = false;
-          uefiTitle.textContent = t('act_uefi_title');
-          btnRebootUefi.style.borderColor = '';
-        }, 4000);
-        return;
-      }
-      uefiConfirmPending = false;
-      uefiTitle.textContent = t('act_uefi_title');
-      btnRebootUefi.style.borderColor = '';
-      runAction('sys_reboot_uefi');
-    });
-
-    /* ================= PREFETCH & APP LIBRARY ================= */
-    let curatedApps = [];
-    const appLibraryGrid = document.getElementById('app-library-grid');
-    const appSearchInput = document.getElementById('app-search');
-    const btnCleanPrefetch = document.getElementById('btn-clean-prefetch');
-
-    function formatBytesUI(bytes) {
-      const mbNum = bytes / (1024 * 1024);
-      return mbNum >= 1024 ? `${(mbNum / 1024).toFixed(2)} GB` : `${mbNum.toFixed(1)} MB`;
-    }
-
-    async function refreshPrefetchStats() {
-      const szEl = document.getElementById('prefetch-size');
-      const flEl = document.getElementById('prefetch-files');
-      szEl.textContent = '...';
-      flEl.textContent = '...';
-      const res = await window.velt.scanPrefetch();
-      if (res && res.ok) {
-        if (res.accessDenied) {
-          szEl.textContent = t('admin_required');
-          flEl.textContent = '--';
-        } else {
-          szEl.textContent = formatBytesUI(res.bytes);
-          flEl.textContent = String(res.files);
-        }
-      }
-    }
-
-    document.getElementById('btn-open-prefetch').onclick = () => window.velt.openPrefetchFolder();
-
-    btnCleanPrefetch.onclick = async () => {
-      if (isRunning) return;
-      btnCleanPrefetch.disabled = true;
-      consoleDot.className = 'dot warn';
-      consoleStatusText.textContent = t('cleaning');
-      const res = await window.velt.cleanPrefetch();
-      btnCleanPrefetch.disabled = false;
-      if (res && res.accessDenied && res.removedItems === 0) {
-        consoleDot.className = 'dot err';
-        consoleStatusText.textContent = t('admin_required');
-      } else {
-        consoleDot.className = 'dot ok';
-        consoleStatusText.textContent = t('console_done');
-      }
-      refreshPrefetchStats();
-    };
-
-    const selectedAppIds = new Set();
-    const CATEGORY_ORDER = ['browser', 'gaming', 'media', 'utility', 'dev'];
-    const btnNiniteInstall = document.getElementById('btn-ninite-install');
-    const btnNiniteClear = document.getElementById('btn-ninite-clear');
-    const niniteSelCount = document.getElementById('ninite-sel-count');
-
-    function updateNiniteToolbar() {
-      const count = selectedAppIds.size;
-      if (niniteSelCount) niniteSelCount.textContent = `${count} ${t('ninite_selected')}`;
-      if (btnNiniteInstall) {
-        btnNiniteInstall.disabled = isRunning || count === 0;
-        btnNiniteInstall.textContent = count > 0
-          ? `${t('btn_install_selected')} (${count})`
-          : t('btn_install_selected');
-      }
-    }
-
-    if (btnNiniteClear) {
-      btnNiniteClear.addEventListener('click', () => {
-        selectedAppIds.clear();
-        renderAppLibrary();
-      });
-    }
-
-    if (btnNiniteInstall) {
-      btnNiniteInstall.addEventListener('click', async () => {
-        if (isRunning || selectedAppIds.size === 0) return;
-        const ids = Array.from(selectedAppIds);
-        const res = await window.velt.wingetBatch(ids);
-        if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
-      });
-    }
-
-    function renderAppLibrary() {
-      if (!appLibraryGrid) return;
-      const q = (appSearchInput ? appSearchInput.value : '').trim().toLowerCase();
-      appLibraryGrid.innerHTML = '';
-
-      const filtered = curatedApps.filter((a) =>
-        !q || a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q)
-      );
-
-      CATEGORY_ORDER.forEach((cat) => {
-        const items = filtered.filter((a) => a.category === cat);
-        if (items.length === 0) return;
-
-        const sec = document.createElement('div');
-        sec.className = 'ninite-cat-section';
-
-        const header = document.createElement('div');
-        header.className = 'ninite-cat-title';
-        header.textContent = t('cat_' + cat);
-        sec.appendChild(header);
-
-        const grid = document.createElement('div');
-        grid.className = 'app-grid';
-
-        items.forEach((app) => {
-          const isSel = selectedAppIds.has(app.id);
-          const card = document.createElement('div');
-          card.className = 'app-card' + (isSel ? ' selected' : '');
-          const desc = currentLang === 'hu' ? app.descHu : app.descEn;
-
-          card.innerHTML = `
-            <div class="app-left">
-              <input type="checkbox" class="app-cb" ${isSel ? 'checked' : ''} />
-              <div class="app-info">
-                <div class="app-name">${app.name}</div>
-                <div class="app-desc" title="${desc}">${desc}</div>
-              </div>
-            </div>
-            <div class="app-btns">
-              <button type="button" class="btn btn-sm app-winget-btn" data-mode="install" data-id="${app.id}">${t('btn_install')}</button>
-              <button type="button" class="btn btn-danger btn-sm app-winget-btn" data-mode="uninstall" data-id="${app.id}">${t('btn_uninstall')}</button>
-            </div>
-          `;
-
-          const cb = card.querySelector('.app-cb');
-          const toggleSelect = () => {
-            if (selectedAppIds.has(app.id)) selectedAppIds.delete(app.id);
-            else selectedAppIds.add(app.id);
-            cb.checked = selectedAppIds.has(app.id);
-            card.classList.toggle('selected', cb.checked);
-            updateNiniteToolbar();
-          };
-
-          card.addEventListener('click', (e) => {
-            if (e.target.closest('.app-winget-btn')) return;
-            if (e.target === cb) {
-              if (cb.checked) selectedAppIds.add(app.id);
-              else selectedAppIds.delete(app.id);
-              card.classList.toggle('selected', cb.checked);
-              updateNiniteToolbar();
-              return;
-            }
-            toggleSelect();
-          });
-
-          card.querySelectorAll('.app-winget-btn').forEach((b) => {
-            b.disabled = isRunning;
-            b.addEventListener('click', async (e) => {
-              e.stopPropagation();
-              if (isRunning) return;
-              const res = await window.velt.wingetApp(b.dataset.mode, b.dataset.id);
-              if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
-            });
-          });
-
-          grid.appendChild(card);
-        });
-
-        sec.appendChild(grid);
-        appLibraryGrid.appendChild(sec);
-      });
-
-      updateNiniteToolbar();
-    }
-
-    if (appSearchInput) {
-      appSearchInput.addEventListener('input', renderAppLibrary);
-    }
-
-    /* ================= UNIVERSAL WINGET STORE SEARCH ================= */
-    const storeInput = document.getElementById('winget-store-input');
-    const btnWingetSearch = document.getElementById('btn-winget-search');
-    const storeResultsEl = document.getElementById('winget-store-results');
-    const storeStatusChip = document.getElementById('store-status-chip');
-    let isSearchingStore = false;
-
-    function renderStoreResults(results) {
-      storeResultsEl.innerHTML = '';
-      if (!results || results.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'store-empty';
-        empty.textContent = t('store_no_results');
-        storeResultsEl.appendChild(empty);
-        return;
-      }
-
-      results.forEach((item) => {
-        const row = document.createElement('div');
-        row.className = 'store-row';
-
-        const meta = document.createElement('div');
-        meta.className = 'store-meta';
-
-        const nameLine = document.createElement('div');
-        nameLine.className = 'store-name-line';
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'store-name';
-        nameSpan.textContent = item.name;
-
-        const verBadge = document.createElement('span');
-        verBadge.className = 'store-badge';
-        verBadge.textContent = item.version;
-
-        const srcBadge = document.createElement('span');
-        srcBadge.className = 'store-badge';
-        srcBadge.textContent = item.source;
-
-        nameLine.appendChild(nameSpan);
-        nameLine.appendChild(verBadge);
-        nameLine.appendChild(srcBadge);
-
-        const idDiv = document.createElement('div');
-        idDiv.className = 'store-id';
-        idDiv.textContent = item.id;
-        idDiv.title = item.id;
-
-        meta.appendChild(nameLine);
-        meta.appendChild(idDiv);
-
-        const btns = document.createElement('div');
-        btns.className = 'app-btns';
-
-        const btnInst = document.createElement('button');
-        btnInst.type = 'button';
-        btnInst.className = 'btn btn-primary btn-sm store-action-btn';
-        btnInst.textContent = t('btn_install');
-        btnInst.disabled = isRunning;
-        btnInst.addEventListener('click', async () => {
-          if (isRunning) return;
-          const res = await window.velt.wingetApp('install', item.id);
-          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
-        });
-
-        const btnUninst = document.createElement('button');
-        btnUninst.type = 'button';
-        btnUninst.className = 'btn btn-danger btn-sm store-action-btn';
-        btnUninst.textContent = t('btn_uninstall');
-        btnUninst.disabled = isRunning;
-        btnUninst.addEventListener('click', async () => {
-          if (isRunning) return;
-          const res = await window.velt.wingetApp('uninstall', item.id);
-          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
-        });
-
-        btns.appendChild(btnInst);
-        btns.appendChild(btnUninst);
-
-        row.appendChild(meta);
-        row.appendChild(btns);
-        storeResultsEl.appendChild(row);
-      });
-    }
-
-    async function runUniversalStoreSearch(customQuery = null) {
-      if (isSearchingStore) return;
-      const q = (customQuery !== null ? customQuery : storeInput.value).trim();
-      if (customQuery !== null) storeInput.value = q;
-      if (q.length < 2) return;
-
-      isSearchingStore = true;
-      btnWingetSearch.disabled = true;
-      storeStatusChip.textContent = '...';
-      storeResultsEl.innerHTML = `<div class="store-empty">${t('store_searching')}</div>`;
-
-      const res = await window.velt.wingetSearch(q);
-      isSearchingStore = false;
-      btnWingetSearch.disabled = false;
-
-      if (!res || !res.ok) {
-        storeStatusChip.textContent = 'Error';
-        storeResultsEl.innerHTML = `<div class="store-empty" style="color:var(--red);">${(res && res.error) || 'Search failed.'}</div>`;
-        return;
-      }
-
-      storeStatusChip.textContent = `${res.results.length} ${t('store_results_count')}`;
-      renderStoreResults(res.results);
-    }
-
-    if (btnWingetSearch && storeInput) {
-      btnWingetSearch.addEventListener('click', () => runUniversalStoreSearch());
-      storeInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') runUniversalStoreSearch();
-      });
-    }
-
-    document.querySelectorAll('#store-quick-chips .store-chip').forEach((chip) => {
-      chip.addEventListener('click', () => runUniversalStoreSearch(chip.dataset.q));
-    });
-
-    /* ================= QUICK SETUP PRESETS & SYSTEM SHORTCUTS ================= */
-    let setupPresets = [];
-    const setupPresetsGrid = document.getElementById('setup-presets-grid');
-
-    document.querySelectorAll('[data-sysuri]').forEach((el) => {
-      el.addEventListener('click', () => {
-        window.velt.openSystemUri(el.dataset.sysuri);
-      });
-    });
-
-    function switchToTab(tabName) {
-      document.querySelectorAll('.nav-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
-      document.querySelectorAll('.view-pane').forEach((v) => v.classList.toggle('active', v.id === 'view-' + tabName));
-      if (tabName === 'system') { refreshTempStats(); refreshPrefetchStats(); }
-    }
-
-    function renderSetupPresets() {
-      if (!setupPresetsGrid) return;
-      setupPresetsGrid.innerHTML = '';
-      setupPresets.forEach((p) => {
-        const card = document.createElement('div');
-        card.className = 'preset-card';
-        const title = currentLang === 'hu' ? p.nameHu : p.nameEn;
-        const desc = currentLang === 'hu' ? p.descHu : p.descEn;
-        card.innerHTML = `
-          <div>
-            <div class="preset-head">
-              <span class="preset-name">${title}</span>
-              <span class="preset-count">${p.apps.length} apps</span>
-            </div>
-            <div class="preset-desc" style="margin-top:5px;">${desc}</div>
-          </div>
-          <div class="preset-actions">
-            <button type="button" class="btn btn-sm preset-select-btn">${t('btn_select_pack')}</button>
-            <button type="button" class="btn btn-primary btn-sm preset-install-btn">${t('btn_install_pack')}</button>
-          </div>
-        `;
-
-        card.querySelector('.preset-select-btn').addEventListener('click', () => {
-          selectedAppIds.clear();
-          p.apps.forEach((id) => selectedAppIds.add(id));
-          renderAppLibrary();
-          switchToTab('apps');
-        });
-
-        const instBtn = card.querySelector('.preset-install-btn');
-        instBtn.disabled = isRunning;
-        instBtn.addEventListener('click', async () => {
-          if (isRunning) return;
-          const res = await window.velt.wingetBatch(p.apps);
-          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
-        });
-
-        setupPresetsGrid.appendChild(card);
-      });
-    }
-
-    /* ================= GAMES LAUNCHER & CUSTOM GAMES ================= */
-    let allGames = [];
-    let gamesLoadedOnce = false;
-    let activeGameFilter = 'all';
-    let editingCustomGameId = null;
-
-    const gamesGridEl = document.getElementById('games-grid');
-    const gameSearchInput = document.getElementById('game-search');
-    const btnGamesRescan = document.getElementById('btn-games-rescan');
-    const btnGamesAdd = document.getElementById('btn-games-add');
-    const gameModalOverlay = document.getElementById('game-modal-overlay');
-    const gmTitle = document.getElementById('gm-title');
-    const gmName = document.getElementById('gm-name');
-    const gmExe = document.getElementById('gm-exe');
-    const gmArgs = document.getElementById('gm-args');
-    const gmBrowse = document.getElementById('gm-browse');
-    const gmCancel = document.getElementById('gm-cancel');
-    const gmSave = document.getElementById('gm-save');
-
-    function openGameModal(existingGame = null) {
-      if (existingGame) {
-        editingCustomGameId = existingGame.id;
-        gmTitle.textContent = t('gm_edit_title');
-        gmName.value = existingGame.name || '';
-        gmExe.value = existingGame.exePath || '';
-        gmArgs.value = existingGame.args || '';
-      } else {
-        editingCustomGameId = null;
-        gmTitle.textContent = t('gm_add_title');
-        gmName.value = '';
-        gmExe.value = '';
-        gmArgs.value = '';
-      }
-      gameModalOverlay.classList.add('active');
-      setTimeout(() => gmName.focus(), 50);
-    }
-
-    function closeGameModal() {
-      gameModalOverlay.classList.remove('active');
-      editingCustomGameId = null;
-    }
-
-    if (btnGamesAdd) btnGamesAdd.addEventListener('click', () => openGameModal(null));
-    if (gmCancel) gmCancel.addEventListener('click', closeGameModal);
-    if (gameModalOverlay) {
-      gameModalOverlay.addEventListener('click', (e) => {
-        if (e.target === gameModalOverlay) closeGameModal();
-      });
-    }
-
-    if (gmBrowse) {
-      gmBrowse.addEventListener('click', async () => {
-        const res = await window.velt.games.pickExe();
-        if (res && res.ok && res.exePath) {
-          gmExe.value = res.exePath;
-          if (!gmName.value.trim() && res.suggestedName) {
-            gmName.value = res.suggestedName;
-          }
-        }
-      });
-    }
-
-    if (gmSave) {
-      gmSave.addEventListener('click', async () => {
-        const name = gmName.value.trim();
-        const exePath = gmExe.value.trim();
-        const args = gmArgs.value.trim();
-        if (!name || !exePath) return;
-
-        let res;
-        if (editingCustomGameId) {
-          res = await window.velt.games.updateCustom({ id: editingCustomGameId, name, exePath, args });
-        } else {
-          res = await window.velt.games.addCustom({ name, exePath, args });
-        }
-
-        if (res && res.ok) {
-          closeGameModal();
-          await scanGamesLibrary();
-        } else if (res && res.error) {
-          appendLog(res.error, 'stderr');
-        }
-      });
-    }
-
-    function renderGamesGrid() {
-      if (!gamesGridEl) return;
-      const q = (gameSearchInput ? gameSearchInput.value : '').trim().toLowerCase();
-      gamesGridEl.innerHTML = '';
-
-      const filtered = allGames.filter((g) => {
-        if (activeGameFilter === 'other') {
-          if (g.platform !== 'ea' && g.platform !== 'battlenet') return false;
-        } else if (activeGameFilter !== 'all' && g.platform !== activeGameFilter) {
-          return false;
-        }
-        if (q && !g.name.toLowerCase().includes(q) && !(g.platformLabel || '').toLowerCase().includes(q)) {
-          return false;
-        }
-        return true;
-      });
-
-      if (filtered.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'store-empty';
-        empty.style.gridColumn = '1 / -1';
-        empty.textContent = t('games_empty');
-        gamesGridEl.appendChild(empty);
-        return;
-      }
-
-      filtered.forEach((game) => {
-        const card = document.createElement('div');
-        card.className = 'game-card';
-
-        const meta = document.createElement('div');
-        meta.className = 'game-meta';
-
-        const titleRow = document.createElement('div');
-        titleRow.className = 'game-title-row';
-
-        const badge = document.createElement('span');
-        badge.className = `plat-badge plat-${game.platform || 'custom'}`;
-        badge.textContent = game.platformLabel || game.platform || 'Game';
-
-        const nameEl = document.createElement('span');
-        nameEl.className = 'game-name';
-        nameEl.textContent = game.name;
-        nameEl.title = game.name;
-
-        titleRow.appendChild(badge);
-        titleRow.appendChild(nameEl);
-
-        const pathEl = document.createElement('div');
-        pathEl.className = 'game-path';
-        pathEl.textContent = game.exePath || game.installDir || game.launchUri || '';
-        pathEl.title = pathEl.textContent;
-
-        meta.appendChild(titleRow);
-        meta.appendChild(pathEl);
-
-        const btns = document.createElement('div');
-        btns.className = 'game-btns';
-
-        const playBtn = document.createElement('button');
-        playBtn.type = 'button';
-        playBtn.className = 'btn btn-primary btn-sm';
-        playBtn.textContent = t('btn_play');
-        playBtn.addEventListener('click', async () => {
-          const res = await window.velt.games.launch(game.id);
-          if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
-        });
-        btns.appendChild(playBtn);
-
-        if (game.installDir) {
-          const folderBtn = document.createElement('button');
-          folderBtn.type = 'button';
-          folderBtn.className = 'btn btn-sm';
-          folderBtn.title = t('btn_open_folder');
-          folderBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
-          folderBtn.addEventListener('click', () => window.velt.games.openFolder(game.id));
-          btns.appendChild(folderBtn);
-        }
-
-        if (game.platform === 'custom') {
-          const editBtn = document.createElement('button');
-          editBtn.type = 'button';
-          editBtn.className = 'btn btn-sm';
-          editBtn.textContent = t('btn_edit');
-          editBtn.addEventListener('click', () => openGameModal(game));
-          btns.appendChild(editBtn);
-
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'btn btn-danger btn-sm';
-          delBtn.textContent = t('btn_delete');
-          delBtn.addEventListener('click', async () => {
-            await window.velt.games.removeCustom(game.id);
-            await scanGamesLibrary();
-          });
-          btns.appendChild(delBtn);
-        }
-
-        card.appendChild(meta);
-        card.appendChild(btns);
-        gamesGridEl.appendChild(card);
-      });
-    }
-
-    async function scanGamesLibrary() {
-      if (!gamesGridEl) return;
-      gamesLoadedOnce = true;
-      if (btnGamesRescan) btnGamesRescan.disabled = true;
-      gamesGridEl.innerHTML = `<div class="store-empty" style="grid-column:1 / -1;">${t('games_scanning')}</div>`;
-      const res = await window.velt.games.scan();
-      if (btnGamesRescan) btnGamesRescan.disabled = false;
-      if (res && res.ok && Array.isArray(res.games)) {
-        allGames = res.games;
-      }
-      renderGamesGrid();
-    }
-
-    if (btnGamesRescan) btnGamesRescan.addEventListener('click', scanGamesLibrary);
-    if (gameSearchInput) gameSearchInput.addEventListener('input', renderGamesGrid);
-
-    document.querySelectorAll('#game-filters .game-filter-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeGameFilter = btn.dataset.filter;
-        document.querySelectorAll('#game-filters .game-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
-        renderGamesGrid();
-      });
-    });
-
-    /* ================= SMART FLOATING HELP POPOVER (`?`) ================= */
-    const helpPopover = document.getElementById('help-popover');
-    let activeHelpEl = null;
-
-    function showHelpPopover(el) {
-      const key = el.getAttribute('data-help');
-      const text = t(key);
-      if (!text) return;
-
-      activeHelpEl = el;
-      el.classList.add('active');
-      helpPopover.textContent = text;
-      helpPopover.style.left = '-9999px';
-      helpPopover.style.top = '-9999px';
-      helpPopover.classList.add('visible');
-
-      const rect = el.getBoundingClientRect();
-      const popRect = helpPopover.getBoundingClientRect();
-      const margin = 10;
-
-      let left = rect.left + rect.width / 2 - popRect.width / 2;
-      if (left < margin) left = margin;
-      if (left + popRect.width > window.innerWidth - margin) {
-        left = window.innerWidth - popRect.width - margin;
-      }
-
-      let top = rect.top - popRect.height - 8;
-      if (top < 46) {
-        top = rect.bottom + 8;
-      }
-
-      helpPopover.style.left = Math.round(left) + 'px';
-      helpPopover.style.top = Math.round(top) + 'px';
-    }
-
-    function hideHelpPopover() {
-      if (activeHelpEl) {
-        activeHelpEl.classList.remove('active');
-        activeHelpEl = null;
-      }
-      helpPopover.classList.remove('visible');
-    }
-
-    document.querySelectorAll('.help-q').forEach((el) => {
-      el.addEventListener('mouseenter', () => showHelpPopover(el));
-      el.addEventListener('mouseleave', hideHelpPopover);
-      el.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (activeHelpEl === el) hideHelpPopover();
-        else showHelpPopover(el);
-      });
-    });
-
-    document.addEventListener('click', (e) => {
-      if (activeHelpEl && !activeHelpEl.contains(e.target)) hideHelpPopover();
-    });
-
-    /* ================= GITHUB AUTO-UPDATER ================= */
-    const appVerBtn = document.getElementById('app-ver');
-    const updateOverlay = document.getElementById('update-overlay');
-    const updOldVer = document.getElementById('upd-old-ver');
-    const updNewVer = document.getElementById('upd-new-ver');
-    const updNotes = document.getElementById('upd-notes');
-    const updProgWrap = document.getElementById('upd-prog-wrap');
-    const updProgFill = document.getElementById('upd-prog-fill');
-    const updProgText = document.getElementById('upd-prog-text');
-    const updErr = document.getElementById('upd-err');
-    const btnInstallUpdate = document.getElementById('btn-install-update');
-
-    function lockForUpdate(info) {
-      hideHelpPopover();
-      updOldVer.textContent = 'v' + info.currentVersion;
-      updNewVer.textContent = 'v' + info.latestVersion;
-      if (info.notes) {
-        updNotes.textContent = info.notes;
-        updNotes.style.display = 'block';
-      } else {
-        updNotes.style.display = 'none';
-      }
-      updErr.style.display = 'none';
-      updateOverlay.classList.add('active');
-    }
-
-    if (window.velt && window.velt.updater) {
-      window.velt.updater.onUpdateRequired(lockForUpdate);
-
-      window.velt.updater.onUpdateProgress((prog) => {
-        updProgWrap.style.display = 'flex';
-        updProgFill.style.width = (prog.percent || 0) + '%';
-        if (prog.stage === 'connecting') {
-          updProgText.textContent = t('upd_connecting');
-        } else if (prog.stage === 'downloading') {
-          const doneMb = (prog.downloaded / (1024 * 1024)).toFixed(1);
-          const totMb = prog.total > 0 ? ` / ${(prog.total / (1024 * 1024)).toFixed(1)} MB` : ' MB';
-          updProgText.textContent = `${prog.percent}% (${doneMb}${totMb})`;
-        } else if (prog.stage === 'verifying') {
-          updProgText.textContent = t('upd_verifying');
-        } else if (prog.stage === 'installing') {
-          updProgText.textContent = t('upd_installing');
-        }
-      });
-
-      window.velt.updater.onUpdateError((errMsg) => {
-        updErr.textContent = errMsg;
-        updErr.style.display = 'block';
-        btnInstallUpdate.disabled = false;
-        btnInstallUpdate.textContent = t('upd_retry');
-      });
-
-      btnInstallUpdate.addEventListener('click', async () => {
-        btnInstallUpdate.disabled = true;
-        btnInstallUpdate.textContent = t('upd_installing_btn');
-        updErr.style.display = 'none';
-        updProgWrap.style.display = 'flex';
-        updProgFill.style.width = '0%';
-        updProgText.textContent = t('upd_connecting');
-
-        const res = await window.velt.updater.installUpdate();
-        if (res && !res.ok && res.error) {
-          updErr.textContent = res.error;
-          updErr.style.display = 'block';
-          btnInstallUpdate.disabled = false;
-          btnInstallUpdate.textContent = t('upd_retry');
-        }
-      });
-
-      appVerBtn.addEventListener('click', async () => {
-        const prev = appVerBtn.textContent;
-        appVerBtn.textContent = t('upd_checking');
-        appVerBtn.disabled = true;
-        const res = await window.velt.updater.checkUpdate();
-        appVerBtn.disabled = false;
-        if (res && res.updateAvailable) {
-          appVerBtn.textContent = prev;
-        } else if (res && res.ok) {
-          appVerBtn.textContent = t('upd_latest');
-          setTimeout(() => { appVerBtn.textContent = prev; }, 2200);
-        } else {
-          appVerBtn.textContent = prev;
-          if (res && res.error) appendLog(res.error, 'stderr');
-        }
-      });
-    }
-
-    /* ================= ADMIN STATUS & RELAUNCH ================= */
-    async function initAdminBanners() {
-      if (!window.velt || typeof window.velt.isAdmin !== 'function') return;
-      const admin = await window.velt.isAdmin();
-      document.querySelectorAll('[data-admin-banner]').forEach((el) => {
-        el.classList.toggle('visible', !admin);
-      });
-      document.querySelectorAll('.btn-relaunch-admin').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          btn.disabled = true;
-          const res = await window.velt.relaunchAdmin();
-          if (res && !res.ok && res.error) {
-            btn.disabled = false;
-            appendLog(res.error, 'stderr');
-          }
-        });
-      });
-    }
-
-    /* ================= INIT ================= */
-    applyLanguage(currentLang);
-    initAdminBanners();
-    window.velt.getMeta().then((meta) => {
-      if (meta && meta.version) document.getElementById('app-ver').textContent = 'v' + meta.version;
-      if (meta && meta.links) appLinks = { ...appLinks, ...meta.links };
-      if (meta && Array.isArray(meta.apps)) {
-        curatedApps = meta.apps;
-        renderAppLibrary();
-      }
-      if (meta && Array.isArray(meta.presets)) {
-        setupPresets = meta.presets;
-        renderSetupPresets();
-      }
-    });
-    refreshEnv();
-  </script>
+  <script src="renderer/app.js"></script>
 </body>
 </html>

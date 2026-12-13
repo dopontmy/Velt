@@ -1,17 +1,18 @@
 {
   "name": "velt",
-  "version": "1.2.1",
-  "description": "Velt - Lightweight Windows, Spicetify App Utility",
+  "version": "2.1.1",
+  "description": "Velt 2.1 - Lightweight Windows Utility, Custom Templates, Package Manager & System Toolkit",
   "author": "Domy",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test tests/core.test.js",
     "build": "electron-builder --win",
     "patch": "node tools/patch-velt.js"
   },
   "devDependencies": {
-    "electron": "32.2.0",
-    "electron-builder": "25.1.8"
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
   },
   "build": {
     "appId": "hu.velt.app",
@@ -19,16 +20,27 @@
     "files": [
       "main.js",
       "preload.js",
-      "index.html",
-      "update-config.json",
       "updater-verify.js",
       "admin-helper.js",
+      "lib/**/*",
+      "locales/**/*",
+      "renderer/**/*",
+      "styles.css",
+      "index.html",
+      "update-config.json",
       "assets/**/*",
       "package.json"
     ],
     "win": {
       "icon": "assets/icon.ico",
-      "target": [ { "target": "nsis", "arch": [ "x64" ] } ]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,

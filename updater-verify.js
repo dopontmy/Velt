@@ -1,49 +1,102 @@
-'use strict';
-// SHA256 ellenorzes a letoltott frissito telepitohoz.
-// A release-ben a Velt-Setup.exe.sha256 asset tartalmazza az elvart hash-t.
 const fs = require('fs');
 const crypto = require('crypto');
 
+const GITHUB_API = 'https://api.github.com';
+const SHA256_HEX_REGEX = /^[a-f0-9]{64}$/;
+
+/**
+ * Computes the lowercase hex SHA256 digest of a file using streaming.
+ * @param {string} filePath
+ * @returns {Promise<string>}
+ */
 function sha256File(filePath) {
   return new Promise((resolve, reject) => {
-    const h = crypto.createHash('sha256');
-    const s = fs.createReadStream(filePath);
-    s.on('error', reject);
-    s.on('data', (d) => h.update(d));
-    s.on('end', () => resolve(h.digest('hex')));
+    const hash = crypto.createHash('sha256');
+    const stream = fs.createReadStream(filePath);
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('error', reject);
+    stream.on('end', () => resolve(hash.digest('hex').toLowerCase()));
   });
 }
 
+/**
+ * Parses a "<hash>  Velt-Setup.exe" or bare "<hash>" SHA256 file.
+ * Returns lowercase 64-char hex string or null if invalid.
+ * @param {string} text
+ * @returns {string|null}
+ */
 function parseHash(text) {
-  const m = String(text || '').trim().match(/^([a-fA-F0-9]{64})\b/);
-  return m ? m[1].toLowerCase() : null;
+  if (typeof text !== 'string') return null;
+  const firstLine = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/)[0] || '';
+  const match = firstLine.trim().match(/^([a-fA-F0-9]{64})(?:\s+\*?(.+))?$/);
+  if (!match) return null;
+  const hex = match[1].toLowerCase();
+  return SHA256_HEX_REGEX.test(hex) ? hex : null;
 }
 
-async function fetchExpectedHash({ owner, repo, tagName, headers }) {
-  const base = `https://api.github.com/repos/${owner}/${repo}/releases/tags/${encodeURIComponent(tagName)}`;
-  const rel = await fetch(base, { headers });
-  if (!rel.ok) throw new Error(`Release lekerdezes sikertelen (HTTP ${rel.status}).`);
-  const data = await rel.json();
-  const asset = (data.assets || []).find((a) => String(a.name || '').toLowerCase() === 'velt-setup.exe.sha256');
-  if (!asset) throw new Error('A release nem tartalmaz SHA256 ellenorzo fajlt - a frissites megszakitva.');
-  const res = await fetch(asset.url, { headers: { ...headers, Accept: 'application/octet-stream' }, redirect: 'follow' });
-  if (!res.ok) throw new Error(`SHA256 fajl letoltese sikertelen (HTTP ${res.status}).`);
-  const hash = parseHash(await res.text());
-  if (!hash) throw new Error('Ervenytelen SHA256 fajl formatum.');
-  return hash;
-}
+/**
+ * Verifies the downloaded installer against the release's velt-setup.exe.sha256 asset.
+ * Fail-closed: throws on missing asset, invalid format, network error, or hash mismatch.
+ * @param {string} setupPath
+ * @param {{ tagName?: string, latestVersion?: string }} info
+ * @param {{ owner: string, repo: string }} config
+ * @param {Record<string, string>} headers
+ * @returns {Promise<{ ok: true, expected: string, actual: string }>}
+ */
+async function verifyInstaller(setupPath, info, config, headers = {}) {
+  if (!config || !config.owner || !config.repo) {
+    throw new Error('SHA256 verification failed: missing repository configuration.');
+  }
 
-// Hibat dob, ha nem egyezik. Hivd meg a telepito inditasa ELOTT.
-async function verifyInstaller(setupPath, info, config, headers) {
-  const expected = await fetchExpectedHash({
-    owner: config.owner, repo: config.repo, tagName: info.tagName, headers
-  });
+  const tag = (info && info.tagName) || (info && info.latestVersion ? `v${info.latestVersion}` : '');
+  if (!tag) {
+    throw new Error('SHA256 verification failed: missing release tag.');
+  }
+
+  const releaseUrl = `${GITHUB_API}/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/releases/tags/${encodeURIComponent(tag)}`;
+  const relRes = await fetch(releaseUrl, { headers });
+  if (!relRes.ok) {
+    throw new Error(`SHA256 verification failed: could not fetch release ${tag} (HTTP ${relRes.status}).`);
+  }
+
+  const release = await relRes.json();
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const shaAsset = assets.find((a) => String(a.name || '').toLowerCase() === 'velt-setup.exe.sha256');
+  if (!shaAsset || !shaAsset.url) {
+    throw new Error('SHA256 verification failed: velt-setup.exe.sha256 asset is missing from this release.');
+  }
+
+  const assetHeaders = { ...headers, Accept: 'application/octet-stream' };
+  const apiRes = await fetch(shaAsset.url, { headers: assetHeaders, redirect: 'manual' });
+  let downloadRes = apiRes;
+  if ([301, 302, 303, 307, 308].includes(apiRes.status)) {
+    const redirectUrl = apiRes.headers.get('location');
+    if (!redirectUrl) {
+      throw new Error('SHA256 verification failed: missing redirect location for checksum asset.');
+    }
+    downloadRes = await fetch(redirectUrl);
+  }
+
+  if (!downloadRes.ok) {
+    throw new Error(`SHA256 verification failed: could not download checksum asset (HTTP ${downloadRes.status}).`);
+  }
+
+  const rawText = await downloadRes.text();
+  const expected = parseHash(rawText);
+  if (!expected) {
+    throw new Error('SHA256 verification failed: invalid checksum file format.');
+  }
+
   const actual = await sha256File(setupPath);
   if (actual !== expected) {
-    try { fs.unlinkSync(setupPath); } catch (_) {}
-    throw new Error('A letoltott telepito SHA256 hash-e nem egyezik - a frissites megszakitva.');
+    throw new Error(`SHA256 mismatch! Expected ${expected.slice(0, 12)}..., got ${actual.slice(0, 12)}...`);
   }
-  return true;
+
+  return { ok: true, expected, actual };
 }
 
-module.exports = { verifyInstaller, sha256File, parseHash };
+module.exports = {
+  verifyInstaller,
+  sha256File,
+  parseHash
+};

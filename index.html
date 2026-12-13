@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Velt 2.0</title>
+  <title>Velt 2.1</title>
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -37,12 +37,14 @@
         <div class="nav-group-title" data-i18n="nav_tools">Tools</div>
         <nav class="nav-list">
           <button class="nav-btn active" data-tab="setup" type="button"><span data-i18n="nav_setup">Quick Setup</span></button>
+          <button class="nav-btn" data-tab="templates" type="button"><span data-i18n="nav_templates">Templates</span></button>
           <button class="nav-btn" data-tab="spicetify" type="button"><span data-i18n="nav_spicetify">Spicetify</span></button>
           <button class="nav-btn" data-tab="tweaks" type="button"><span data-i18n="nav_tweaks">Tweaks &amp; Privacy</span></button>
           <button class="nav-btn" data-tab="apps" type="button"><span data-i18n="nav_apps">Packages &amp; Apps</span></button>
           <button class="nav-btn" data-tab="games" type="button"><span data-i18n="nav_games">Games</span></button>
           <button class="nav-btn" data-tab="system" type="button"><span data-i18n="nav_system">System &amp; Disk</span></button>
           <button class="nav-btn" data-tab="network" type="button"><span data-i18n="nav_network">Network &amp; HW</span></button>
+          <button class="nav-btn" data-tab="changelog" type="button"><span data-i18n="nav_changelog">Changelog</span></button>
         </nav>
       </div>
 
@@ -155,6 +157,79 @@
               <button class="action-tile" data-action="setup_disk_cleanup" type="button"><div><div class="tile-title" data-i18n="act_cleanmgr_title">Windows Disk Cleanup</div><div class="tile-sub">cleanmgr.exe</div></div></button>
               <button class="action-tile" data-sysuri="ms-settings:startupapps" type="button"><div><div class="tile-title" data-i18n="act_startup_title">Startup Apps Manager</div><div class="tile-sub">ms-settings:startupapps</div></div></button>
               <button class="action-tile" data-sysuri="ms-settings:appsfeatures" type="button"><div><div class="tile-title" data-i18n="act_winapps_title">Installed Apps Settings</div><div class="tile-sub">ms-settings:appsfeatures</div></div></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: SETUP TEMPLATES -->
+        <div class="view-pane" id="view-templates">
+          <div class="page-header">
+            <div>
+              <h1 data-i18n="tpl_title">Setup Templates &amp; Custom Profiles</h1>
+              <p data-i18n="tpl_subtitle">Apply built-in First-Time Setup &amp; Gaming templates, create your own reusable profiles, or import templates from velt.hu.</p>
+            </div>
+            <div class="flex-row">
+              <button type="button" class="btn btn-sm" id="btn-tpl-import" data-i18n="btn_import_template">Import Template JSON</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- LEFT: BUILDER -->
+            <div class="panel">
+              <div class="panel-title" data-i18n="tpl_new_title">Create / Edit Custom Template</div>
+              <div class="flex-col">
+                <label class="panel-desc" data-i18n="tpl_name_lbl">Template Name</label>
+                <input type="text" class="input" id="tpl-name-input" placeholder="e.g. My Gaming &amp; Streaming Setup" />
+
+                <div class="panel-row">
+                  <label class="panel-desc" data-i18n="tpl_apps_lbl">Included Apps</label>
+                  <span class="chip" id="tpl-sel-chip">0</span>
+                </div>
+                <div class="tpl-app-picker" id="tpl-app-picker"></div>
+
+                <label class="panel-desc" data-i18n="tpl_tweaks_lbl">Included Tweaks</label>
+                <div class="flex-col">
+                  <label class="tray-toggle"><input type="checkbox" id="tpl-tw-power" /><span data-i18n="tpl_tw_power">Ultimate Performance Power Plan</span></label>
+                  <label class="tray-toggle"><input type="checkbox" id="tpl-tw-sticky" /><span data-i18n="tpl_tw_sticky">Disable 5x Shift Sticky Keys</span></label>
+                  <label class="tray-toggle"><input type="checkbox" id="tpl-tw-ads" /><span data-i18n="tpl_tw_ads">Disable Windows Ads &amp; Suggestions</span></label>
+                  <label class="tray-toggle"><input type="checkbox" id="tpl-tw-tele" /><span data-i18n="tpl_tw_tele">Disable Telemetry</span></label>
+                </div>
+
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary spacer" id="btn-tpl-save" data-i18n="btn_save_template">Save Template</button>
+                  <button type="button" class="btn btn-sm" id="btn-tpl-reset" data-i18n="btn_clear">Clear</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT: BUILT-IN + SAVED CUSTOM TEMPLATES -->
+            <div class="flex-col">
+              <div class="panel">
+                <div class="panel-title" data-i18n="tpl_builtin_title">Built-in Templates</div>
+                <div class="flex-col" id="tpl-builtin-list"></div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-title" data-i18n="tpl_custom_title">Your Custom Templates</div>
+                <div class="flex-col" id="tpl-custom-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: CHANGELOG -->
+        <div class="view-pane" id="view-changelog">
+          <div class="page-header">
+            <div>
+              <h1 data-i18n="cl_title">Release Changelog</h1>
+              <p data-i18n="cl_subtitle">Live release notes synced directly from GitHub Releases.</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-cl-refresh" data-i18n="btn_refresh">Refresh</button>
+          </div>
+
+          <div class="panel">
+            <div class="flex-col" id="changelog-list">
+              <div class="panel-desc" data-i18n="cl_loading">Loading releases from GitHub...</div>
             </div>
           </div>
         </div>

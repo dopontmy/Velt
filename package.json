@@ -1,7 +1,7 @@
 {
   "name": "velt",
-  "version": "2.0.0",
-  "description": "Velt 2.0 - Lightweight Windows Utility, Package Manager, Game Launcher & System Toolkit",
+  "version": "2.1.0",
+  "description": "Velt 2.1 - Lightweight Windows Utility, Custom Templates, Package Manager & System Toolkit",
   "author": "Domy",
   "main": "main.js",
   "scripts": {

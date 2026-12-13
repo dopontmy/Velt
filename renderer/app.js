@@ -81,9 +81,12 @@
     $('cmd-input').placeholder = t('cmd_placeholder');
 
     renderSetupPresets();
+    renderTemplateAppPicker();
+    renderTemplatesLists();
     renderAppLibrary();
     renderUpgradesList();
     renderGamesGrid();
+    if (cachedReleases.length) renderChangelogList();
   }
 
   /* ================= NAVIGATION & WINDOW ================= */
@@ -92,6 +95,8 @@
     document.querySelectorAll('.view-pane').forEach((v) => v.classList.toggle('active', v.id === 'view-' + tab));
     if (tab === 'system') { refreshTempStats(); refreshPrefetchStats(); refreshSchedStatus(); }
     if (tab === 'games' && !gamesLoadedOnce) scanGamesLibrary();
+    if (tab === 'templates') refreshTemplatesView();
+    if (tab === 'changelog') refreshChangelogView();
     if (tab === 'network') refreshHardwareInfo();
     if (tab === 'tweaks') refreshTweakBackups();
     if (tab === 'apps') refreshAltPkgStatus();
@@ -758,6 +763,297 @@
   }
   $('btn-hw-refresh').addEventListener('click', refreshHardwareInfo);
 
+
+  /* ================= SETUP TEMPLATES & CUSTOM PROFILES ================= */
+  let customTemplates = [];
+  let editingTemplateId = null;
+  let selectedTplApps = new Set();
+  let cachedReleases = [];
+
+  const BUILTIN_TEMPLATES = [
+    {
+      id: 'builtin_essentials',
+      nameEn: 'First-Time PC Setup',
+      nameHu: 'Első telepítés csomag',
+      apps: ['Brave.Brave', '7zip.7zip', 'RARLab.WinRAR', 'VideoLAN.VLC', 'voidtools.Everything', 'Piriform.CCleaner'],
+      tweaks: { power: false, sticky: false, ads: true, tele: false }
+    },
+    {
+      id: 'builtin_gaming',
+      nameEn: 'Gaming PC Pro',
+      nameHu: 'Gaming PC Pro sablon',
+      apps: ['Valve.Steam', 'Discord.Discord', 'Brave.Brave', 'OBSProject.OBSStudio', '7zip.7zip', 'Spotify.Spotify'],
+      tweaks: { power: true, sticky: true, ads: true, tele: false }
+    },
+    {
+      id: 'builtin_dev',
+      nameEn: 'Developer Workstation',
+      nameHu: 'Fejlesztői munkaállomás',
+      apps: ['Microsoft.VisualStudioCode', 'Git.Git', 'GitHub.cli', 'OpenJS.NodeJS.LTS', 'Python.Python.3.12', 'ApacheFriends.Xampp.8.2', 'WinSCP.WinSCP'],
+      tweaks: { power: false, sticky: false, ads: false, tele: false }
+    }
+  ];
+
+  function renderTemplateAppPicker() {
+    const box = $('tpl-app-picker');
+    if (!box) return;
+    box.innerHTML = '';
+    curatedApps.forEach((app) => {
+      const isSel = selectedTplApps.has(app.id);
+      const row = document.createElement('div');
+      row.className = 'tpl-pick-row' + (isSel ? ' selected' : '');
+      const span = document.createElement('span');
+      span.textContent = app.name;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = isSel;
+      row.appendChild(span);
+      row.appendChild(cb);
+      row.addEventListener('click', () => {
+        if (selectedTplApps.has(app.id)) selectedTplApps.delete(app.id);
+        else selectedTplApps.add(app.id);
+        renderTemplateAppPicker();
+      });
+      box.appendChild(row);
+    });
+    if ($('tpl-sel-chip')) $('tpl-sel-chip').textContent = `${selectedTplApps.size} apps`;
+  }
+
+  function loadTemplateIntoEditor(tpl, titleOverride = null) {
+    editingTemplateId = tpl.builtin ? null : (tpl.id || null);
+    $('tpl-name-input').value = titleOverride || tpl.name || '';
+    selectedTplApps = new Set(Array.isArray(tpl.apps) ? tpl.apps : []);
+    const tw = tpl.tweaks || {};
+    $('tpl-tw-power').checked = Boolean(tw.power);
+    $('tpl-tw-sticky').checked = Boolean(tw.sticky);
+    $('tpl-tw-ads').checked = Boolean(tw.ads);
+    $('tpl-tw-tele').checked = Boolean(tw.tele);
+    renderTemplateAppPicker();
+  }
+
+  function resetTemplateEditor() {
+    editingTemplateId = null;
+    $('tpl-name-input').value = '';
+    selectedTplApps.clear();
+    $('tpl-tw-power').checked = false;
+    $('tpl-tw-sticky').checked = false;
+    $('tpl-tw-ads').checked = false;
+    $('tpl-tw-tele').checked = false;
+    renderTemplateAppPicker();
+  }
+
+  function renderTemplatesLists() {
+    const bBox = $('tpl-builtin-list');
+    const cBox = $('tpl-custom-list');
+    if (!bBox || !cBox) return;
+
+    bBox.innerHTML = '';
+    BUILTIN_TEMPLATES.forEach((bt) => {
+      const title = currentLang === 'hu' ? bt.nameHu : bt.nameEn;
+      const row = document.createElement('div');
+      row.className = 'list-row';
+      const meta = document.createElement('div');
+      meta.className = 'list-meta';
+      meta.innerHTML = `<div class="list-title">${title}</div><div class="list-sub">${bt.apps.length} apps</div>`;
+
+      const bUse = document.createElement('button');
+      bUse.type = 'button'; bUse.className = 'btn btn-sm'; bUse.textContent = t('btn_edit');
+      bUse.addEventListener('click', () => loadTemplateIntoEditor({ ...bt, builtin: true }, title));
+
+      const bRun = document.createElement('button');
+      bRun.type = 'button'; bRun.className = 'btn btn-primary btn-sm'; bRun.textContent = t('btn_run_template');
+      bRun.addEventListener('click', () => window.velt.templates.apply({ name: title, apps: bt.apps, tweaks: bt.tweaks }));
+
+      row.appendChild(meta); row.appendChild(bUse); row.appendChild(bRun);
+      bBox.appendChild(row);
+    });
+
+    cBox.innerHTML = '';
+    if (!customTemplates.length) {
+      cBox.innerHTML = `<div class="panel-desc">${t('tpl_no_custom')}</div>`;
+      return;
+    }
+
+    customTemplates.forEach((ct) => {
+      const row = document.createElement('div');
+      row.className = 'list-row';
+      const meta = document.createElement('div');
+      meta.className = 'list-meta';
+      const tCount = ct.tweaks ? Object.values(ct.tweaks).filter(Boolean).length : 0;
+      meta.innerHTML = `<div class="list-title">${ct.name}</div><div class="list-sub">${(ct.apps || []).length} apps • ${tCount} tweaks</div>`;
+
+      const bRun = document.createElement('button');
+      bRun.type = 'button'; bRun.className = 'btn btn-primary btn-sm'; bRun.textContent = t('btn_run_template');
+      bRun.addEventListener('click', () => window.velt.templates.apply(ct));
+
+      const bExp = document.createElement('button');
+      bExp.type = 'button'; bExp.className = 'btn btn-sm'; bExp.textContent = t('btn_export_template');
+      bExp.addEventListener('click', () => window.velt.templates.exportJson(ct));
+
+      const bEdit = document.createElement('button');
+      bEdit.type = 'button'; bEdit.className = 'btn btn-sm'; bEdit.textContent = t('btn_edit');
+      bEdit.addEventListener('click', () => loadTemplateIntoEditor(ct));
+
+      const bDel = document.createElement('button');
+      bDel.type = 'button'; bDel.className = 'btn btn-danger btn-sm'; bDel.textContent = '✕';
+      bDel.addEventListener('click', async () => {
+        const res = await window.velt.templates.delete(ct.id);
+        if (res && res.ok) { customTemplates = res.templates || []; renderTemplatesLists(); }
+      });
+
+      row.appendChild(meta); row.appendChild(bRun); row.appendChild(bExp); row.appendChild(bEdit); row.appendChild(bDel);
+      cBox.appendChild(row);
+    });
+  }
+
+  async function refreshTemplatesView() {
+    renderTemplateAppPicker();
+    const list = await window.velt.templates.list();
+    customTemplates = Array.isArray(list) ? list : [];
+    renderTemplatesLists();
+  }
+
+  $('btn-tpl-save').addEventListener('click', async () => {
+    const name = $('tpl-name-input').value.trim();
+    if (!name) return;
+    const payload = {
+      id: editingTemplateId,
+      name,
+      apps: Array.from(selectedTplApps),
+      tweaks: {
+        power: $('tpl-tw-power').checked,
+        sticky: $('tpl-tw-sticky').checked,
+        ads: $('tpl-tw-ads').checked,
+        tele: $('tpl-tw-tele').checked
+      }
+    };
+    const res = await window.velt.templates.save(payload);
+    if (res && res.ok) {
+      customTemplates = res.templates || [];
+      resetTemplateEditor();
+      renderTemplatesLists();
+    }
+  });
+
+  $('btn-tpl-reset').addEventListener('click', resetTemplateEditor);
+  $('btn-tpl-import').addEventListener('click', async () => {
+    const res = await window.velt.templates.importJson();
+    if (res && res.ok) {
+      customTemplates = res.templates || [];
+      renderTemplatesLists();
+    } else if (res && res.error) {
+      appendLog(res.error, 'stderr');
+    }
+  });
+
+  /* ================= RELEASE CHANGELOG (SAFE MARKDOWN RENDERER) ================= */
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatInlineMd(text) {
+    const codes = [];
+    let s = escapeHtml(text);
+    s = s.replace(/`([^`]+)`/g, (_, c) => {
+      const i = codes.push(`<code>${c}</code>`) - 1;
+      return `\u0000C${i}\u0000`;
+    });
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    s = s.replace(/\u0000C(\d+)\u0000/g, (_, i) => codes[Number(i)] || '');
+    return s;
+  }
+
+  function renderMarkdownSafe(raw) {
+    const lines = String(raw || '').replace(/\r\n?/g, '\n').trim().split('\n');
+    const out = [];
+    let inUl = false;
+    const closeUl = () => { if (inUl) { out.push('</ul>'); inUl = false; } };
+
+    for (const line of lines) {
+      const tr = line.trim();
+      if (!tr) { closeUl(); continue; }
+      const q = line.match(/^\s*>\s?(.*)$/);
+      if (q) { closeUl(); out.push(`<blockquote>${formatInlineMd(q[1])}</blockquote>`); continue; }
+      const h = line.match(/^\s*(#{1,4})\s+(.+)$/);
+      if (h) { closeUl(); out.push(`<h${h[1].length}>${formatInlineMd(h[2])}</h${h[1].length}>`); continue; }
+      const li = line.match(/^\s*[-*+]\s+(.+)$/);
+      if (li) {
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push(`<li>${formatInlineMd(li[1])}</li>`);
+        continue;
+      }
+      closeUl();
+      out.push(`<p>${formatInlineMd(tr)}</p>`);
+    }
+    closeUl();
+    return out.join('');
+  }
+
+  function renderChangelogList() {
+    const box = $('changelog-list');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!cachedReleases.length) {
+      box.innerHTML = `<div class="panel-desc">${t('cl_empty')}</div>`;
+      return;
+    }
+    cachedReleases.forEach((rel, idx) => {
+      const card = document.createElement('div');
+      card.className = 'cl-card';
+
+      const head = document.createElement('div');
+      head.className = 'cl-head';
+      const title = document.createElement('div');
+      title.className = 'cl-title';
+      title.textContent = rel.name || rel.tagName;
+      if (idx === 0) {
+        const b = document.createElement('span');
+        b.className = 'cl-badge';
+        b.textContent = t('cl_latest_badge');
+        title.appendChild(b);
+      }
+
+      const right = document.createElement('div');
+      right.className = 'flex-row';
+      const dt = document.createElement('span');
+      dt.className = 'list-sub';
+      dt.textContent = rel.publishedAt ? new Date(rel.publishedAt).toLocaleDateString() : '';
+      const ghBtn = document.createElement('button');
+      ghBtn.type = 'button'; ghBtn.className = 'btn btn-sm'; ghBtn.textContent = t('cl_view_gh');
+      ghBtn.addEventListener('click', () => window.velt.openExternal(rel.htmlUrl));
+      right.appendChild(dt); right.appendChild(ghBtn);
+
+      head.appendChild(title);
+      head.appendChild(right);
+
+      const md = document.createElement('div');
+      md.className = 'cl-md';
+      md.innerHTML = renderMarkdownSafe(rel.body);
+
+      card.appendChild(head);
+      card.appendChild(md);
+      box.appendChild(card);
+    });
+  }
+
+  async function refreshChangelogView() {
+    const box = $('changelog-list');
+    if (box) box.innerHTML = `<div class="panel-desc">${t('cl_loading')}</div>`;
+    const res = await window.velt.getChangelog();
+    if (res && res.ok && Array.isArray(res.releases)) {
+      cachedReleases = res.releases;
+    }
+    renderChangelogList();
+  }
+
+  $('btn-cl-refresh').addEventListener('click', refreshChangelogView);
+
   /* ================= COMMAND PALETTE (Ctrl+K) ================= */
   function buildCommandItems() {
     const items = [
@@ -767,7 +1063,9 @@
       { label: `Tab: ${t('nav_apps')}`, run: () => switchToTab('apps') },
       { label: `Tab: ${t('nav_games')}`, run: () => switchToTab('games') },
       { label: `Tab: ${t('nav_system')}`, run: () => switchToTab('system') },
+      { label: `Tab: ${t('nav_templates')}`, run: () => switchToTab('templates') },
       { label: `Tab: ${t('nav_network')}`, run: () => switchToTab('network') },
+      { label: `Tab: ${t('nav_changelog')}`, run: () => switchToTab('changelog') },
       { label: `Action: ${t('btn_clean_temp')}`, run: () => window.velt.cleanTemp() },
       { label: `Action: ${t('btn_upgrade_all')}`, run: () => window.velt.runAction('setup_upgrade_all') },
       { label: `Action: ${t('act_rp_title')}`, run: () => window.velt.runAction('setup_restore_point') },

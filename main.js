@@ -1598,6 +1598,179 @@ ipcMain.handle('get-diagnostics', async () => {
   return { ok: true, report };
 });
 
+
+/* ================= CUSTOM SETUP TEMPLATES & CHANGELOG ================= */
+function loadCustomTemplates() {
+  return loadJsonFile('custom-templates.json', []);
+}
+
+function saveCustomTemplates(list) {
+  saveJsonFile('custom-templates.json', list);
+}
+
+ipcMain.handle('templates-list', () => loadCustomTemplates());
+
+ipcMain.handle('templates-save', (_, tpl) => {
+  const name = String((tpl && tpl.name) || '').trim();
+  const apps = Array.isArray(tpl && tpl.apps) ? tpl.apps.filter(isValidWingetId) : [];
+  if (!name) return { ok: false, error: 'Template name is required.' };
+  const tweaks = (tpl && tpl.tweaks && typeof tpl.tweaks === 'object') ? {
+    power: Boolean(tpl.tweaks.power),
+    sticky: Boolean(tpl.tweaks.sticky),
+    ads: Boolean(tpl.tweaks.ads),
+    tele: Boolean(tpl.tweaks.tele)
+  } : { power: false, sticky: false, ads: false, tele: false };
+
+  const list = loadCustomTemplates();
+  const existingId = tpl && tpl.id ? String(tpl.id) : '';
+  const idx = existingId ? list.findIndex((x) => x.id === existingId) : -1;
+  const entry = {
+    id: idx !== -1 ? existingId : `tpl_${Date.now()}`,
+    name,
+    apps,
+    tweaks,
+    updatedAt: new Date().toISOString()
+  };
+  if (idx !== -1) list[idx] = entry;
+  else list.unshift(entry);
+  saveCustomTemplates(list);
+  return { ok: true, template: entry, templates: list };
+});
+
+ipcMain.handle('templates-delete', (_, id) => {
+  const next = loadCustomTemplates().filter((x) => x.id !== id);
+  saveCustomTemplates(next);
+  return { ok: true, templates: next };
+});
+
+ipcMain.handle('templates-export', async (_, tpl) => {
+  const name = String((tpl && tpl.name) || 'velt-template').trim();
+  const apps = Array.isArray(tpl && tpl.apps) ? tpl.apps.filter(isValidWingetId) : [];
+  const tweaks = (tpl && tpl.tweaks && typeof tpl.tweaks === 'object') ? tpl.tweaks : {};
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'velt-template';
+  const res = await dialog.showSaveDialog(mainWindow, {
+    title: 'Export Velt Template JSON',
+    defaultPath: `${slug}.json`,
+    filters: [{ name: 'JSON', extensions: ['json'] }]
+  });
+  if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+
+  const payload = {
+    $schema: 'https://aka.ms/winget-packages.schema.2.0.json',
+    CreationDate: new Date().toISOString(),
+    Sources: [
+      {
+        Packages: apps.map((id) => ({ PackageIdentifier: id })),
+        SourceDetails: {
+          Argument: 'https://cdn.winget.microsoft.com/cache',
+          Identifier: 'Microsoft.Winget.Source_8wekyb3d8bbwe',
+          Name: 'winget',
+          Type: 'Microsoft.PreIndexed.Package'
+        }
+      }
+    ],
+    VeltMetadata: {
+      templateName: name,
+      tweaks
+    }
+  };
+  fs.writeFileSync(res.filePath, JSON.stringify(payload, null, 2), 'utf8');
+  return { ok: true, path: res.filePath };
+});
+
+ipcMain.handle('templates-import', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'Import Velt / Winget Template JSON',
+    properties: ['openFile'],
+    filters: [{ name: 'JSON', extensions: ['json'] }]
+  });
+  if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, canceled: true };
+
+  try {
+    const raw = fs.readFileSync(res.filePaths[0], 'utf8').replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(raw);
+    const extractedApps = [];
+    if (Array.isArray(parsed.Sources)) {
+      for (const srcItem of parsed.Sources) {
+        if (Array.isArray(srcItem.Packages)) {
+          for (const pkgItem of srcItem.Packages) {
+            const id = pkgItem && (pkgItem.PackageIdentifier || pkgItem.id);
+            if (isValidWingetId(id) && !extractedApps.includes(id)) extractedApps.push(id);
+          }
+        }
+      }
+    } else if (Array.isArray(parsed.apps)) {
+      for (const id of parsed.apps) {
+        if (isValidWingetId(id) && !extractedApps.includes(id)) extractedApps.push(id);
+      }
+    }
+
+    const meta = (parsed.VeltMetadata && typeof parsed.VeltMetadata === 'object') ? parsed.VeltMetadata : {};
+    const name = String(meta.templateName || parsed.name || path.basename(res.filePaths[0], '.json')).trim();
+    const twRaw = (meta.tweaks && typeof meta.tweaks === 'object') ? meta.tweaks : (parsed.tweaks || {});
+    const tweaks = {
+      power: Boolean(twRaw.power),
+      sticky: Boolean(twRaw.sticky),
+      ads: Boolean(twRaw.ads),
+      tele: Boolean(twRaw.tele)
+    };
+
+    const list = loadCustomTemplates();
+    const entry = {
+      id: `tpl_${Date.now()}`,
+      name,
+      apps: extractedApps,
+      tweaks,
+      updatedAt: new Date().toISOString()
+    };
+    list.unshift(entry);
+    saveCustomTemplates(list);
+    sendToUI('runner-output', { stream: 'ok', text: `Imported template "${name}" (${extractedApps.length} apps).` });
+    return { ok: true, template: entry, templates: list };
+  } catch (err) {
+    return { ok: false, error: err.message || 'Invalid template JSON file.' };
+  }
+});
+
+ipcMain.handle('templates-apply', async (_, tpl) => {
+  const name = String((tpl && tpl.name) || 'Template').trim();
+  const apps = Array.isArray(tpl && tpl.apps) ? tpl.apps.filter(isValidWingetId) : [];
+  const tweaks = (tpl && tpl.tweaks && typeof tpl.tweaks === 'object') ? tpl.tweaks : {};
+
+  if (tweaks.power) await applyReversibleTweak('gaming_ultimate_power');
+  if (tweaks.sticky) await applyReversibleTweak('gaming_disable_sticky_keys');
+  if (tweaks.ads) await applyReversibleTweak('privacy_disable_ads');
+  if (tweaks.tele) await applyReversibleTweak('privacy_disable_telemetry');
+
+  if (apps.length > 0) {
+    const cmd = apps.map((id) => `Write-Output "=== [${name}] Installing ${id} ==="; winget install --id ${id} -e --accept-package-agreements --accept-source-agreements`).join('; ');
+    return enqueuePowerShellTask(cmd, `tpl_apply_${apps.length}`, `Template: ${name} (${apps.length} apps)`);
+  }
+  return { ok: true };
+});
+
+ipcMain.handle('app-changelog', async () => {
+  try {
+    const res = await fetch(`${GITHUB_API}/repos/${UPDATE_CONFIG.owner}/${UPDATE_CONFIG.repo}/releases?per_page=10`, {
+      headers: getGithubHeaders()
+    });
+    if (!res.ok) return { ok: false, error: `GitHub API error (HTTP ${res.status})` };
+    const releases = await res.json();
+    const published = (Array.isArray(releases) ? releases : [])
+      .filter((r) => !r.draft)
+      .map((r) => ({
+        tagName: r.tag_name,
+        name: r.name || r.tag_name,
+        body: (r.body || '').trim(),
+        publishedAt: r.published_at,
+        htmlUrl: r.html_url
+      }));
+    return { ok: true, releases: published };
+  } catch (err) {
+    return { ok: false, error: err.message || 'Failed to fetch changelog.' };
+  }
+});
+
 // Updater & External
 ipcMain.handle('app-check-update', () => checkForUpdates(true));
 ipcMain.handle('app-install-update', () => downloadAndInstallUpdate());

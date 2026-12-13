@@ -96,6 +96,17 @@ contextBridge.exposeInMainWorld('velt', {
   onOutput: (cb) => ipcRenderer.on('runner-output', (_, data) => cb(data)),
   onStatus: (cb) => ipcRenderer.on('runner-status', (_, data) => cb(data)),
 
+  // Custom Setup Templates & Changelog
+  templates: {
+    list: () => ipcRenderer.invoke('templates-list'),
+    save: (tpl) => ipcRenderer.invoke('templates-save', tpl),
+    delete: (id) => ipcRenderer.invoke('templates-delete', id),
+    exportJson: (tpl) => ipcRenderer.invoke('templates-export', tpl),
+    importJson: () => ipcRenderer.invoke('templates-import'),
+    apply: (tpl) => ipcRenderer.invoke('templates-apply', tpl)
+  },
+  getChangelog: () => ipcRenderer.invoke('app-changelog'),
+
   // Auto-Updater
   updater: {
     checkUpdate: () => ipcRenderer.invoke('app-check-update'),

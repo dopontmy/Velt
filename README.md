@@ -1,4 +1,4 @@
-# Velt v2.0.0
+# Velt v2.1.0
 
 A lightweight, modular, open-source Windows 10/11 desktop utility for fresh PC setup, package management, reversible tweaks, game launching, and system/network diagnostics.
 
@@ -53,6 +53,11 @@ A lightweight, modular, open-source Windows 10/11 desktop utility for fresh PC s
 - **System Tray & Toast Notifications:** Optional minimize-to-tray with a quick menu (Temp clean, Updates, Favorite games) and Windows toast notifications on completed tasks.
 - **Visual Task Queue & Persistent Logs:** Queues commands cleanly while tasks are running, logs all output to `velt.log`, and provides a one-click **Copy Diagnostics** report.
 - **Fail-Closed SHA256 Auto-Updater:** Verifies `Velt-Setup.exe.sha256` from GitHub Releases before launching any update installer, with zero embedded tokens.
+
+### 9. Setup Templates & Live Changelog (New in v2.1.0)
+- **Custom Setup Templates:** Build, save, edit, and execute reusable setup templates combining curated Winget apps and reversible Windows tweaks.
+- **Import / Export (`velt.hu` Compatible):** Import custom template JSON files created on [velt.hu](https://velt.hu) or export your own templates to share across machines.
+- **In-App Release Changelog:** View live formatted GitHub Release notes directly inside Velt without leaving the app.
 
 ---
 

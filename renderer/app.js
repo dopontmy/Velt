@@ -18,6 +18,15 @@
   let ignoredUpgradeIds = new Set();
 
   const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
   const consoleBody = $('console-body');
   const consoleDot = $('console-dot');
   const consoleStatusText = $('console-status-text');
@@ -421,7 +430,7 @@
       card.className = 'preset-card flex-col';
       const title = currentLang === 'hu' ? p.nameHu : p.nameEn;
       const desc = currentLang === 'hu' ? p.descHu : p.descEn;
-      card.innerHTML = `<div class="tile-title">${title} (${p.apps.length})</div><div class="panel-desc">${desc}</div>`;
+      card.innerHTML = `<div class="tile-title">${escapeHtml(title)} (${Number(p.apps.length) || 0})</div><div class="panel-desc">${escapeHtml(desc)}</div>`;
       const row = document.createElement('div');
       row.className = 'flex-row';
       const bSel = document.createElement('button');
@@ -490,7 +499,7 @@
     if (!box) return;
     box.innerHTML = '';
     if (!updatableApps.length) {
-      box.innerHTML = `<div class="panel-desc">${t('upg_empty')}</div>`;
+      box.innerHTML = `<div class="panel-desc">${escapeHtml(t('upg_empty'))}</div>`;
       $('btn-update-selected').disabled = true;
       return;
     }
@@ -511,7 +520,7 @@
 
       const meta = document.createElement('div');
       meta.className = 'list-meta';
-      meta.innerHTML = `<div class="list-title">${item.name}</div><div class="list-sub">${item.id} (${item.currentVersion} → ${item.availableVersion})</div>`;
+      meta.innerHTML = `<div class="list-title">${escapeHtml(item.name)}</div><div class="list-sub">${escapeHtml(item.id)} (${escapeHtml(item.currentVersion)} → ${escapeHtml(item.availableVersion)})</div>`;
 
       const ignBtn = document.createElement('button');
       ignBtn.type = 'button';
@@ -537,14 +546,14 @@
   $('btn-check-upgrades').addEventListener('click', async () => {
     const btn = $('btn-check-upgrades');
     btn.disabled = true;
-    $('upgrades-list').innerHTML = `<div class="panel-desc">${t('store_searching')}</div>`;
+    $('upgrades-list').innerHTML = `<div class="panel-desc">${escapeHtml(t('store_searching'))}</div>`;
     const [ign, res] = await Promise.all([window.velt.wingetIgnoredGet(), window.velt.wingetUpgrades()]);
     btn.disabled = false;
     ignoredUpgradeIds = new Set(Array.isArray(ign) ? ign : []);
     updatableApps = (res && res.ok && Array.isArray(res.upgrades)) ? res.upgrades : [];
     selectedUpgradeIds = new Set(updatableApps.filter((u) => !ignoredUpgradeIds.has(u.id)).map((u) => u.id));
     if (updatableApps.length === 0) {
-      $('upgrades-list').innerHTML = `<div class="panel-desc">${t('upg_none')}</div>`;
+      $('upgrades-list').innerHTML = `<div class="panel-desc">${escapeHtml(t('upg_none'))}</div>`;
       $('btn-update-selected').disabled = true;
     } else {
       renderUpgradesList();
@@ -560,13 +569,13 @@
     const q = $('winget-store-input').value.trim();
     if (q.length < 2) return;
     $('btn-winget-search').disabled = true;
-    $('winget-store-results').innerHTML = `<div class="panel-desc">${t('store_searching')}</div>`;
+    $('winget-store-results').innerHTML = `<div class="panel-desc">${escapeHtml(t('store_searching'))}</div>`;
     const res = await window.velt.wingetSearch(q);
     $('btn-winget-search').disabled = false;
     const box = $('winget-store-results');
     box.innerHTML = '';
     if (!res || !res.ok || !res.results.length) {
-      box.innerHTML = `<div class="panel-desc">${(res && res.error) || t('store_no_results')}</div>`;
+      box.innerHTML = `<div class="panel-desc">${escapeHtml((res && res.error) || t('store_no_results'))}</div>`;
       return;
     }
     $('store-status-chip').textContent = `${res.results.length} ${t('store_results_count')}`;
@@ -575,7 +584,7 @@
       row.className = 'list-row';
       const meta = document.createElement('div');
       meta.className = 'list-meta';
-      meta.innerHTML = `<div class="list-title">${item.name} (${item.version})</div><div class="list-sub">${item.id}</div>`;
+      meta.innerHTML = `<div class="list-title">${escapeHtml(item.name)} (${escapeHtml(item.version)})</div><div class="list-sub">${escapeHtml(item.id)}</div>`;
       const b1 = document.createElement('button');
       b1.type = 'button'; b1.className = 'btn btn-primary btn-sm'; b1.textContent = t('btn_install');
       b1.addEventListener('click', () => window.velt.wingetApp('install', item.id));
@@ -613,7 +622,7 @@
       const items = filtered.filter((a) => a.category === cat);
       if (!items.length) return;
       const sec = document.createElement('div');
-      sec.innerHTML = `<div class="ninite-cat-title">${t('cat_' + cat)}</div>`;
+      sec.innerHTML = `<div class="ninite-cat-title">${escapeHtml(t('cat_' + cat))}</div>`;
       const g = document.createElement('div');
       g.className = 'grid-2';
       items.forEach((app) => {
@@ -625,7 +634,7 @@
         const cb = document.createElement('input');
         cb.type = 'checkbox'; cb.checked = isSel;
         const info = document.createElement('div');
-        info.innerHTML = `<div class="list-title">${app.name}</div><div class="list-sub">${currentLang === 'hu' ? app.descHu : app.descEn}</div>`;
+        info.innerHTML = `<div class="list-title">${escapeHtml(app.name)}</div><div class="list-sub">${escapeHtml(currentLang === 'hu' ? app.descHu : app.descEn)}</div>`;
         left.appendChild(cb); left.appendChild(info);
 
         const btns = document.createElement('div');
@@ -679,6 +688,12 @@
     if (res && res.ok) { $('gm-exe').value = res.exePath; if (!$('gm-name').value.trim()) $('gm-name').value = res.suggestedName; }
   });
   $('gm-browse-mod').addEventListener('click', async () => {
+    if (editingGame && editingGame.id) {
+      const res = await window.velt.games.setModFolder(editingGame.id);
+      if (res && res.ok) $('gm-mod').value = res.folderPath || '';
+      else if (res && res.error) appendLog(res.error, 'stderr');
+      return;
+    }
     const res = await window.velt.games.pickFolder();
     if (res && res.ok) $('gm-mod').value = res.folderPath;
   });
@@ -687,19 +702,28 @@
     const tags = $('gm-tags').value.split(',').map((s) => s.trim()).filter(Boolean);
     const metaPatch = {
       tags,
-      modDir: $('gm-mod').value.trim(),
       preLaunch: { ultimatePower: $('gm-pre-power').checked, closeBrowsers: $('gm-pre-browsers').checked }
     };
 
     let targetId = editingGame ? editingGame.id : null;
     if (!editingGame) {
       const res = await window.velt.games.addCustom({ name: $('gm-name').value.trim(), exePath: $('gm-exe').value.trim(), args: $('gm-args').value.trim() });
-      if (!res || !res.ok) return;
+      if (!res || !res.ok) {
+        if (res && res.error) appendLog(res.error, 'stderr');
+        return;
+      }
       targetId = res.game.id;
     } else if (editingGame.platform === 'custom') {
-      await window.velt.games.updateCustom({ id: editingGame.id, name: $('gm-name').value.trim(), exePath: $('gm-exe').value.trim(), args: $('gm-args').value.trim() });
+      const uRes = await window.velt.games.updateCustom({ id: editingGame.id, name: $('gm-name').value.trim(), exePath: $('gm-exe').value.trim(), args: $('gm-args').value.trim() });
+      if (!uRes || !uRes.ok) {
+        if (uRes && uRes.error) appendLog(uRes.error, 'stderr');
+        return;
+      }
     }
-    if (targetId) await window.velt.games.updateMeta(targetId, metaPatch);
+    if (targetId) {
+      const mRes = await window.velt.games.updateMeta(targetId, metaPatch);
+      if (mRes && !mRes.ok && mRes.error) appendLog(mRes.error, 'stderr');
+    }
     $('game-modal').classList.remove('active');
     await scanGamesLibrary();
   });
@@ -727,7 +751,7 @@
     }
 
     if (!filtered.length) {
-      grid.innerHTML = `<div class="panel-desc">${t('games_empty')}</div>`;
+      grid.innerHTML = `<div class="panel-desc">${escapeHtml(t('games_empty'))}</div>`;
       return;
     }
 
@@ -829,7 +853,7 @@
 
   async function scanGamesLibrary() {
     gamesLoadedOnce = true;
-    $('games-grid').innerHTML = `<div class="panel-desc">${t('games_scanning')}</div>`;
+    $('games-grid').innerHTML = `<div class="panel-desc">${escapeHtml(t('games_scanning'))}</div>`;
     const res = await window.velt.games.scan();
     if (res && res.ok && Array.isArray(res.games)) allGames = res.games;
     renderGamesGrid();
@@ -882,7 +906,7 @@
       res.items.forEach((it) => {
         const row = document.createElement('div');
         row.className = 'list-row';
-        row.innerHTML = `<div class="list-meta"><div class="list-title">${it.name}</div><div class="list-sub">${it.path}</div></div><span class="chip">${it.sizeLabel} (${it.files})</span>`;
+        row.innerHTML = `<div class="list-meta"><div class="list-title">${escapeHtml(it.name)}</div><div class="list-sub">${escapeHtml(it.path)}</div></div><span class="chip">${escapeHtml(it.sizeLabel)} (${Number(it.files) || 0})</span>`;
         box.appendChild(row);
       });
     }
@@ -1501,17 +1525,12 @@
       showTplBuilderMsg(t('tpl_err_empty'), true);
       return;
     }
-    if (c.cmdsN > 0) {
-      const cmdPreview = tpl.commands.map((x, i) => `${i + 1}. [${x.shell}] ${x.cmd}`).join('\n');
-      const ok = window.confirm(
-        currentLang === 'hu'
-          ? `Ez a sablon ${c.cmdsN} egyedi parancsot is futtatni fog:\n\n${cmdPreview}\n\nBiztosan futtatod?`
-          : `This template includes ${c.cmdsN} custom command(s):\n\n${cmdPreview}\n\nContinue and run?`
-      );
-      if (!ok) return;
-    }
     const res = await window.velt.templates.apply(tpl);
-    if (res && !res.ok && res.error) appendLog(res.error, 'stderr');
+    if (res && res.canceled) {
+      appendLog(t('tpl_canceled'), 'meta');
+    } else if (res && !res.ok && res.error) {
+      appendLog(res.error, 'stderr');
+    }
   }
 
   function buildTplPreviewHtml(tpl) {
@@ -2081,14 +2100,7 @@
   }
 
   /* ================= RELEASE CHANGELOG (SAFE MARKDOWN RENDERER) ================= */
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  // escapeHtml defined at top of IIFE
 
   function formatInlineMd(text) {
     const codes = [];
@@ -2143,7 +2155,7 @@
     if (!box) return;
     box.innerHTML = '';
     if (!cachedReleases.length) {
-      box.innerHTML = `<div class="panel-desc">${t('cl_empty')}</div>`;
+      box.innerHTML = `<div class="panel-desc">${escapeHtml(t('cl_empty'))}</div>`;
       return;
     }
     cachedReleases.forEach((rel, idx) => {
@@ -2187,7 +2199,7 @@
 
   async function refreshChangelogView() {
     const box = $('changelog-list');
-    if (box) box.innerHTML = `<div class="panel-desc">${t('cl_loading')}</div>`;
+    if (box) box.innerHTML = `<div class="panel-desc">${escapeHtml(t('cl_loading'))}</div>`;
     const res = await window.velt.getChangelog();
     if (res && res.ok && Array.isArray(res.releases)) {
       cachedReleases = res.releases;

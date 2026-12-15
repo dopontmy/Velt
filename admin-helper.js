@@ -1,11 +1,56 @@
 const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 
-/**
- * Checks whether the current process has elevated privileges:
- * - Windows: `net session` (exit code 0 => elevated)
- * - Linux/CachyOS: `process.getuid() === 0`
- * @returns {Promise<boolean>}
- */
+const ALLOWED_RELAUNCH_FLAGS = new Set([
+  '--ozone-platform-hint=auto'
+]);
+
+const FORBIDDEN_FLAG_PREFIXES = [
+  '--inspect',
+  '--remote-debugging',
+  '--js-flags',
+  '--gpu-launcher',
+  '--utility-cmd-prefix',
+  '--renderer-cmd-prefix',
+  '--no-sandbox',
+  '--disable-web-security',
+  '--allow-file-access',
+  '--enable-logging',
+  '--user-data-dir'
+];
+
+function filterSafeRelaunchArgs(argv, isPackaged = true) {
+  if (!Array.isArray(argv)) return [];
+  const raw = argv.slice(1);
+  const safe = [];
+  for (let i = 0; i < raw.length; i++) {
+    const arg = raw[i];
+    if (typeof arg !== 'string' || !arg.trim()) continue;
+    const lower = arg.toLowerCase();
+    if (FORBIDDEN_FLAG_PREFIXES.some((pfx) => lower.startsWith(pfx))) {
+      continue;
+    }
+    if (arg.startsWith('-')) {
+      if (ALLOWED_RELAUNCH_FLAGS.has(arg)) {
+        safe.push(arg);
+      }
+      continue;
+    }
+    if (!isPackaged && i === 0 && !arg.includes('\x00')) {
+      try {
+        if (fs.existsSync(arg)) safe.push(arg);
+      } catch {}
+    }
+  }
+  return safe;
+}
+
+function getAbsolutePowerShellPath() {
+  const sysRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+  return path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+}
+
 function isAdmin() {
   if (process.platform === 'linux' || process.platform === 'darwin') {
     return Promise.resolve(typeof process.getuid === 'function' && process.getuid() === 0);
@@ -15,7 +60,9 @@ function isAdmin() {
   }
   return new Promise((resolve) => {
     try {
-      const child = spawn('net', ['session'], { windowsHide: true, stdio: 'ignore' });
+      const sysRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+      const netExe = path.join(sysRoot, 'System32', 'net.exe');
+      const child = spawn(netExe, ['session'], { windowsHide: true, stdio: 'ignore' });
       const timer = setTimeout(() => {
         try { child.kill(); } catch {}
         resolve(false);
@@ -39,57 +86,83 @@ function escapePsSingleQuote(str) {
   return String(str).replace(/'/g, "''");
 }
 
-/**
- * Relaunches the Electron app with Administrator privileges on Windows via UAC.
- * On Linux/CachyOS, privileged commands are elevated on-demand via `pkexec` (Polkit)
- * so the GUI stays safely in the user session (Wayland/X11/DBus compatible).
- * @param {import('electron').App} app
- * @returns {{ ok: boolean, error?: string }}
- */
 function relaunchAsAdmin(app) {
   if (process.platform === 'linux') {
-    return {
+    return Promise.resolve({
       ok: false,
       error: 'On CachyOS / Linux, Velt elevates privileged commands automatically via pkexec (Polkit) — no root relaunch needed.'
-    };
+    });
   }
   if (process.platform !== 'win32') {
-    return { ok: false, error: 'Elevation is only supported on Windows.' };
+    return Promise.resolve({ ok: false, error: 'Elevation is only supported on Windows.' });
   }
 
-  try {
-    const exePath = process.execPath;
-    const rawArgs = process.argv.slice(1);
-    const filteredArgs = rawArgs.filter((a) => typeof a === 'string' && a.length > 0);
+  return new Promise((resolve) => {
+    try {
+      const exePath = process.execPath;
+      const filteredArgs = filterSafeRelaunchArgs(process.argv, Boolean(app && app.isPackaged));
 
-    let psCommand = `Start-Process -FilePath '${escapePsSingleQuote(exePath)}' -Verb RunAs`;
-    if (filteredArgs.length > 0) {
-      const argArray = filteredArgs.map((a) => `'${escapePsSingleQuote(a)}'`).join(', ');
-      psCommand += ` -ArgumentList @(${argArray})`;
-    }
-
-    const child = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand],
-      {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true
+      let psCommand = `try { $p = Start-Process -FilePath '${escapePsSingleQuote(exePath)}' -Verb RunAs -PassThru -ErrorAction Stop`;
+      if (filteredArgs.length > 0) {
+        const argArray = filteredArgs.map((a) => `'${escapePsSingleQuote(a)}'`).join(', ');
+        psCommand += ` -ArgumentList @(${argArray})`;
       }
-    );
-    child.unref();
+      psCommand += '; if ($null -eq $p) { exit 1 } exit 0 } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }';
 
-    setTimeout(() => {
-      app.exit(0);
-    }, 500);
+      const psExe = getAbsolutePowerShellPath();
+      const child = spawn(
+        psExe,
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psCommand],
+        {
+          windowsHide: true,
+          stdio: ['ignore', 'ignore', 'pipe']
+        }
+      );
 
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: (err && err.message) || 'Failed to relaunch as Administrator.' };
-  }
+      let stderr = '';
+      let settled = false;
+      const done = (result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(result);
+      };
+
+      const timer = setTimeout(() => {
+        try { child.kill(); } catch {}
+        done({ ok: false, error: 'UAC elevation timed out.' });
+      }, 60000);
+
+      if (child.stderr) {
+        child.stderr.on('data', (d) => {
+          if (stderr.length < 4096) stderr += d.toString('utf8');
+        });
+      }
+
+      child.on('error', (err) => {
+        done({ ok: false, error: (err && err.message) || 'Failed to invoke PowerShell for elevation.' });
+      });
+
+      child.on('close', (code) => {
+        if (code === 0) {
+          setTimeout(() => {
+            if (app && typeof app.exit === 'function') app.exit(0);
+          }, 250);
+          done({ ok: true });
+        } else {
+          const msg = stderr.trim() || 'Administrator elevation was canceled or denied by UAC.';
+          done({ ok: false, canceled: /cancel/i.test(msg), error: msg });
+        }
+      });
+    } catch (err) {
+      resolve({ ok: false, error: (err && err.message) || 'Failed to relaunch as Administrator.' });
+    }
+  });
 }
 
 module.exports = {
   isAdmin,
-  relaunchAsAdmin
+  relaunchAsAdmin,
+  filterSafeRelaunchArgs,
+  getAbsolutePowerShellPath
 };

@@ -11,9 +11,20 @@ const {
   parsePacmanSearchOutput,
   parsePacmanUpgradeOutput,
   parseSteamVdfLibraries,
-  parseSteamAcfManifest
+  parseSteamAcfManifest,
+  isPrereleaseVersion,
+  sanitizeSingleLine,
+  escapePsDoubleQuoted,
+  escapeBashDoubleQuoted,
+  isAllowedHttpsUrl,
+  validateAndNormalizeTemplate,
+  isValidNetworkHost,
+  sanitizeGameMetaPatch,
+  validateCustomGamePayload,
+  validateSettingsPatch
 } = require('../lib/core-utils');
-const { parseHash } = require('../updater-verify');
+const { parseHash, isAllowedGithubUrl } = require('../updater-verify');
+const { filterSafeRelaunchArgs } = require('../admin-helper');
 
 test('compareVersions handles semver & v-prefixes', () => {
   assert.equal(compareVersions('2.5.0', '2.4.1'), 1);
@@ -118,4 +129,99 @@ test('parseHash validates SHA256 checksum lines', () => {
   assert.equal(parseHash(`${validHex}  Velt-Setup.exe`), validHex);
   assert.equal(parseHash(`${validHex.toUpperCase()}  Velt-CachyOS.pacman\n`), validHex);
   assert.equal(parseHash('not-a-hash'), null);
+});
+
+
+test('SemVer compareVersions handles prerelease vs stable correctly (K5)', () => {
+  assert.equal(compareVersions('2.5.2-beta.1', '2.5.2'), -1);
+  assert.equal(compareVersions('2.5.2', '2.5.2-beta.1'), 1);
+  assert.equal(compareVersions('2.5.2-alpha.1', '2.5.2-beta.1'), -1);
+  assert.equal(compareVersions('2.5.2-beta.2', '2.5.2-beta.10'), -1);
+  assert.equal(isPrereleaseVersion('2.5.2-rc.1'), true);
+  assert.equal(isPrereleaseVersion('2.5.2'), false);
+});
+
+test('parseHash enforces filename match when expectedFileName is given (K5)', () => {
+  const validHex = 'b'.repeat(64);
+  assert.equal(parseHash(`${validHex}  Velt-Setup.exe`, 'Velt-Setup.exe'), validHex);
+  assert.equal(parseHash(`${validHex}  Velt-CachyOS.pacman`, 'Velt-Setup.exe'), null);
+  assert.equal(parseHash(`${validHex}  *Velt-Linux.AppImage`, 'Velt-Linux.AppImage'), validHex);
+  assert.equal(isAllowedGithubUrl('https://objects.githubusercontent.com/file'), true);
+  assert.equal(isAllowedGithubUrl('http://objects.githubusercontent.com/file'), false);
+  assert.equal(isAllowedGithubUrl('https://evil.example.com/file'), false);
+});
+
+test('validateAndNormalizeTemplate rejects invalid payloads & script escaping blocks newlines (K1)', () => {
+  assert.equal(validateAndNormalizeTemplate({ name: 'OK', apps: ['Valve.Steam'] }).ok, true);
+  assert.equal(validateAndNormalizeTemplate({ name: 'Bad', apps: ['Valve.Steam; calc'] }).ok, false);
+  assert.equal(validateAndNormalizeTemplate({ name: 'Bad', tweaks: { __proto__: true, evil: true } }).ok, false);
+  assert.equal(validateAndNormalizeTemplate({ name: 'Bad', tweaks: { ads: 'yes' } }).ok, false);
+  assert.equal(validateAndNormalizeTemplate({ name: 'Bad', commands: [{ shell: 'sh', cmd: 'id' }] }).ok, false);
+  assert.equal(validateAndNormalizeTemplate({ name: 'Bad', commands: [{ shell: 'powershell', cmd: 'a'.repeat(401) }] }).ok, false);
+
+  const injected = 'Evil\nrm -rf /\r\n$(whoami)`id`"quoted"';
+  assert.equal(sanitizeSingleLine(injected).includes('\n'), false);
+  assert.equal(sanitizeSingleLine(injected).includes('\r'), false);
+  assert.equal(escapePsDoubleQuoted('test$(calc)`n"').includes('`$'), true);
+  assert.equal(escapeBashDoubleQuoted('test$(id)"').includes('\\$'), true);
+});
+
+test('isAllowedHttpsUrl enforces HTTPS and host allowlist (K2/K7)', () => {
+  const hosts = new Set(['github.com', 'raw.githubusercontent.com']);
+  assert.equal(isAllowedHttpsUrl('https://github.com/dopontmy/velt', hosts), true);
+  assert.equal(isAllowedHttpsUrl('http://github.com/dopontmy/velt', hosts), false);
+  assert.equal(isAllowedHttpsUrl('https://github.com.evil.com/x', hosts), false);
+  assert.equal(isAllowedHttpsUrl('file:///C:/Windows/cmd.exe', hosts), false);
+});
+
+test('isValidNetworkHost blocks leading hyphens & shell metacharacters (K10)', () => {
+  assert.equal(isValidNetworkHost('1.1.1.1'), true);
+  assert.equal(isValidNetworkHost('google.com'), true);
+  assert.equal(isValidNetworkHost('2606:4700:4700::1111'), true);
+  assert.equal(isValidNetworkHost('-f'), false);
+  assert.equal(isValidNetworkHost('--flood'), false);
+  assert.equal(isValidNetworkHost('1.1.1.1 && calc'), false);
+  assert.equal(isValidNetworkHost(''), false);
+});
+
+test('filterSafeRelaunchArgs strips dangerous Electron/Node flags (K11)', () => {
+  const dirty = ['Velt.exe', '--inspect=9229', '--remote-debugging-port=9222', '--js-flags=--expose-gc', '--no-sandbox', '--ozone-platform-hint=auto'];
+  assert.deepEqual(filterSafeRelaunchArgs(dirty, true), ['--ozone-platform-hint=auto']);
+});
+
+test('IPC payload validators enforce strict allowlists (K12)', () => {
+  const metaRes = sanitizeGameMetaPatch({
+    favorite: true,
+    tags: ['FPS', 'Sim\nInjected'],
+    exePath: 'C:\\Windows\\System32\\cmd.exe',
+    args: '/c calc',
+    launchUri: 'steam://rungameid/1',
+    installDir: 'C:\\evil',
+    modDir: 'C:\\Windows\\System32\\cmd.exe'
+  });
+  assert.equal(metaRes.ok, true);
+  assert.equal('exePath' in metaRes.patch, false);
+  assert.equal('args' in metaRes.patch, false);
+  assert.equal('launchUri' in metaRes.patch, false);
+  assert.equal('installDir' in metaRes.patch, false);
+  assert.equal('modDir' in metaRes.patch, false);
+  assert.equal(metaRes.rejectedKeys.includes('exePath'), true);
+
+  const setRes = validateSettingsPatch({ minimizeToTray: true, evilKey: 'pwn' });
+  assert.equal(setRes.ok, true);
+  assert.equal('evilKey' in setRes.patch, false);
+  assert.deepEqual(setRes.unknownKeys, ['evilKey']);
+  assert.equal(validateSettingsPatch({ minimizeToTray: 'yes' }).ok, false);
+
+  const mockFs = {
+    statSync: (p) => {
+      if (p.endsWith('dir')) return { isFile: () => false, mode: 0o755 };
+      if (p.endsWith('missing.exe')) throw new Error('ENOENT');
+      return { isFile: () => true, mode: 0o755 };
+    }
+  };
+  assert.equal(validateCustomGamePayload({ name: 'Game', exePath: 'C:\\game\\play.exe', args: '' }, 'win32', mockFs).ok, true);
+  assert.equal(validateCustomGamePayload({ name: 'Bad', exePath: 'C:\\game\\script.bat', args: '' }, 'win32', mockFs).ok, false);
+  assert.equal(validateCustomGamePayload({ name: 'Bad', exePath: 'C:\\game\\missing.exe', args: '' }, 'win32', mockFs).ok, false);
+  assert.equal(validateCustomGamePayload({ name: 'Bad', exePath: 'C:\\game\\dir', args: '' }, 'win32', mockFs).ok, false);
 });

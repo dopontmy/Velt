@@ -4,12 +4,13 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
-const { verifyInstaller } = require('./updater-verify');
+const { verifyInstaller, sha256File, ALLOWED_GITHUB_API_HOSTS, ALLOWED_GITHUB_DOWNLOAD_HOSTS, isAllowedGithubUrl } = require('./updater-verify');
 const { isAdmin, relaunchAsAdmin } = require('./admin-helper');
 const {
   stripAnsi,
   formatSizeLabel,
   compareVersions,
+  isPrereleaseVersion,
   isValidWingetId,
   isValidArchPkgName,
   splitArgs,
@@ -19,7 +20,17 @@ const {
   parsePacmanSearchOutput,
   parsePacmanUpgradeOutput,
   parseSteamVdfLibraries,
-  parseSteamAcfManifest
+  parseSteamAcfManifest,
+  sanitizeSingleLine,
+  escapePsDoubleQuoted,
+  escapeBashDoubleQuoted,
+  isAllowedHttpsUrl,
+  validateAndNormalizeTemplate,
+  formatTemplatePreviewText,
+  isValidNetworkHost,
+  sanitizeGameMetaPatch,
+  validateCustomGamePayload,
+  validateSettingsPatch
 } = require('./lib/core-utils');
 
 const IS_LINUX = process.platform === 'linux';
@@ -115,30 +126,108 @@ function resolveLinuxPkg(id) {
   return null;
 }
 
-function buildArchInstallCmd(rawPkgs) {
-  const pkgs = [...new Set(rawPkgs.map((p) => String(p || '').trim()).filter(isValidArchPkgName))];
-  if (!pkgs.length) return 'echo "No valid packages specified."';
-  const quoted = pkgs.map(shQuote).join(' ');
-  return [
-    'REPO_PKGS=(); AUR_PKGS=()',
-    `for p in ${quoted}; do`,
-    '  if pacman -Si "$p" >/dev/null 2>&1; then REPO_PKGS+=("$p"); else AUR_PKGS+=("$p"); fi',
-    'done',
-    'if [ ${#REPO_PKGS[@]} -gt 0 ]; then',
-    '  echo "=== Installing from CachyOS / Arch repos: ${REPO_PKGS[*]} ==="',
-    '  pkexec pacman -S --needed --noconfirm "${REPO_PKGS[@]}"',
-    'fi',
-    'if [ ${#AUR_PKGS[@]} -gt 0 ]; then',
-    '  echo "=== Installing from AUR: ${AUR_PKGS[*]} ==="',
-    '  if command -v paru >/dev/null 2>&1; then',
-    '    paru -S --needed --noconfirm --sudo pkexec "${AUR_PKGS[@]}"',
-    '  elif command -v yay >/dev/null 2>&1; then',
-    '    yay -S --needed --noconfirm --sudo pkexec "${AUR_PKGS[@]}"',
-    '  else',
-    '    echo "No AUR helper (paru/yay) installed for: ${AUR_PKGS[*]}" >&2; exit 1',
-    '  fi',
-    'fi'
-  ].join('\n');
+function buildArchInstallCmd(repoPkgs, aurPkgs = []) {
+  const safeRepo = [...new Set((repoPkgs || []).map((p) => String(p || '').trim()).filter(isValidArchPkgName))];
+  const safeAur = [...new Set((aurPkgs || []).map((p) => String(p || '').trim()).filter(isValidArchPkgName))];
+  const lines = ['set -e'];
+  if (safeRepo.length > 0) {
+    const qRepo = safeRepo.map(shQuote).join(' ');
+    lines.push(
+      `echo "=== Installing from CachyOS / Arch repos: ${safeRepo.join(' ')} ==="`,
+      `pkexec pacman -S --needed --noconfirm ${qRepo}`
+    );
+  }
+  if (safeAur.length > 0) {
+    const qAur = safeAur.map(shQuote).join(' ');
+    lines.push(
+      `echo "=== Installing user-approved AUR packages: ${safeAur.join(' ')} ==="`,
+      'if command -v paru >/dev/null 2>&1; then',
+      `  paru -S --needed --noconfirm --sudo pkexec ${qAur}`,
+      'elif command -v yay >/dev/null 2>&1; then',
+      `  yay -S --needed --noconfirm --sudo pkexec ${qAur}`,
+      'else',
+      `  echo "No AUR helper (paru/yay) installed for: ${safeAur.join(' ')}" >&2; exit 1`,
+      'fi'
+    );
+  }
+  if (lines.length === 1) return 'echo "No packages selected."';
+  return lines.join('\n');
+}
+
+async function classifyArchPackages(rawPkgs) {
+  const unique = [...new Set((rawPkgs || []).map((p) => String(p || '').trim()).filter(isValidArchPkgName))];
+  const repoPkgs = [];
+  const aurPkgs = [];
+  if (!unique.length) return { repoPkgs, aurPkgs };
+  const quoted = unique.map(shQuote).join(' ');
+  const probe = await runShellQuick(
+    `for p in ${quoted}; do if pacman -Si "$p" >/dev/null 2>&1; then echo "REPO:$p"; else echo "AUR:$p"; fi; done`,
+    15000
+  );
+  if (!probe.ok && !probe.stdout) {
+    // Fail-closed: if pacman -Si check failed, treat all packages as AUR requiring explicit confirmation
+    return { repoPkgs: [], aurPkgs: unique };
+  }
+  const seen = new Set();
+  for (const line of (probe.stdout || '').split(/\r?\n/)) {
+    const tr = line.trim();
+    if (tr.startsWith('REPO:')) {
+      const p = tr.slice(5).trim();
+      if (isValidArchPkgName(p) && !seen.has(p)) { seen.add(p); repoPkgs.push(p); }
+    } else if (tr.startsWith('AUR:')) {
+      const p = tr.slice(4).trim();
+      if (isValidArchPkgName(p) && !seen.has(p)) { seen.add(p); aurPkgs.push(p); }
+    }
+  }
+  for (const p of unique) {
+    if (!seen.has(p)) aurPkgs.push(p);
+  }
+  return { repoPkgs, aurPkgs };
+}
+
+async function confirmAndEnqueueArchInstall(rawPkgs, actionId, label, sourceContext = 'manual', postCmd = '') {
+  const { repoPkgs, aurPkgs } = await classifyArchPackages(rawPkgs);
+  if (!repoPkgs.length && !aurPkgs.length) {
+    return { ok: false, error: 'No valid packages selected.' };
+  }
+  let approvedAur = [];
+  if (aurPkgs.length > 0) {
+    const buttons = repoPkgs.length > 0
+      ? ['Cancel', 'Install Repo Only', 'Approve AUR & Install']
+      : ['Cancel', 'Approve AUR & Install'];
+    const detail = [
+      `Source: ${sourceContext}`,
+      '',
+      `AUR packages (${aurPkgs.length}):`,
+      ...aurPkgs.map((p) => `  - ${p}`),
+      '',
+      'WARNING: AUR packages are community-maintained and execute PKGBUILD scripts with your user privileges without signature verification. Only proceed if you trust these packages.'
+    ].join('\n');
+    const res = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'AUR Package Installation Confirmation',
+      message: `${aurPkgs.length} package(s) are not in official repos and will be built from AUR.`,
+      detail,
+      buttons,
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    });
+    if (res.response === 0) {
+      return { ok: false, canceled: true, error: 'AUR installation canceled by user.' };
+    }
+    if (repoPkgs.length > 0 && res.response === 1) {
+      approvedAur = [];
+    } else {
+      approvedAur = aurPkgs;
+    }
+  }
+  if (!repoPkgs.length && !approvedAur.length) {
+    return { ok: false, canceled: true, error: 'No packages approved for installation.' };
+  }
+  let cmd = buildArchInstallCmd(repoPkgs, approvedAur);
+  if (postCmd) cmd = `${cmd}\n${postCmd}`;
+  return enqueueShellTask(cmd, actionId, label);
 }
 
 const SETUP_PRESETS = [
@@ -279,14 +368,8 @@ const WIN_ACTIONS = {
   spicetify_backup_apply: { command: 'spicetify.exe backup apply', autoAnswer: null },
   spicetify_upgrade: { command: 'spicetify.exe upgrade', autoAnswer: null },
   spicetify_restore: { command: 'spicetify.exe restore', autoAnswer: null },
-  spicetify_install_cli: {
-    command: '$tmp = Join-Path $env:TEMP "spicetify-install.ps1"; iwr -useb https://raw.githubusercontent.com/spicetify/cli/main/install.ps1 -OutFile $tmp; $h = (Get-FileHash $tmp -Algorithm SHA256).Hash; Write-Output "Verified download SHA256: $h"; & $tmp',
-    autoAnswer: 'y\r\n'
-  },
-  spicetify_install_marketplace: {
-    command: '$tmp = Join-Path $env:TEMP "spicetify-mkt.ps1"; iwr -useb https://raw.githubusercontent.com/spicetify/marketplace/main/resources/install.ps1 -OutFile $tmp; $h = (Get-FileHash $tmp -Algorithm SHA256).Hash; Write-Output "Verified download SHA256: $h"; & $tmp',
-    autoAnswer: null
-  },
+  spicetify_install_cli: { managedDownload: 'spicetify_cli_win', autoAnswer: 'y\r\n' },
+  spicetify_install_marketplace: { managedDownload: 'spicetify_mkt_win', autoAnswer: null },
   setup_upgrade_all: {
     command: 'winget upgrade --all --include-unknown --accept-package-agreements --accept-source-agreements',
     autoAnswer: null
@@ -309,7 +392,7 @@ const WIN_ACTIONS = {
   },
   setup_sfc_scan: { command: 'sfc /scannow', autoAnswer: null },
   setup_network_repair: {
-    command: 'ipconfig /flushdns; netsh winsock reset; Write-Output "DNS flushed and Winsock reset completed."',
+    command: 'ipconfig /flushdns; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; netsh winsock reset; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; Write-Output "DNS flushed and Winsock reset completed."',
     autoAnswer: null
   },
   setup_disk_cleanup: {
@@ -317,43 +400,37 @@ const WIN_ACTIONS = {
     autoAnswer: null
   },
   sys_flush_dns: { command: 'ipconfig /flushdns', autoAnswer: null },
-  sys_empty_bin: { command: 'Clear-RecycleBin -Force -ErrorAction SilentlyContinue; Write-Output "Recycle Bin cleared."', autoAnswer: null },
+  sys_empty_bin: { command: 'try { Clear-RecycleBin -Force -ErrorAction Stop; Write-Output "Recycle Bin cleared." } catch { [Console]::Error.WriteLine("Failed to clear Recycle Bin: " + $_.Exception.Message); exit 1 }', autoAnswer: null },
   sys_restart_explorer: {
     command: 'Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 400; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }; Write-Output "Windows Explorer restarted."',
     autoAnswer: null
   },
   sys_reboot_uefi: { command: 'shutdown /r /fw /t 3 /c "Velt: Rebooting to UEFI/BIOS..."', autoAnswer: null },
   sys_stop_pc: { command: 'shutdown /s /f /t 0 /c "Velt: Stopping PC..."', autoAnswer: null },
-  gaming_install_vencord: {
-    command: '$url = "https://github.com/Vencord/Installer/releases/latest/download/VencordInstallerCli.exe"; $exe = Join-Path $env:TEMP "VencordInstallerCli.exe"; Write-Output "Downloading Vencord Installer..."; iwr -useb $url -OutFile $exe; $h = (Get-FileHash $exe -Algorithm SHA256).Hash; Write-Output "VencordInstallerCli.exe SHA256: $h"; & $exe -install -branch stable; Write-Output "Vencord installer finished."',
-    autoAnswer: null
-  },
+  gaming_install_vencord: { managedDownload: 'vencord_win', autoAnswer: null },
   bloat_bing: {
-    command: 'Get-AppxPackage *BingNews* | Remove-AppxPackage -ErrorAction SilentlyContinue; Get-AppxPackage *BingWeather* | Remove-AppxPackage -ErrorAction SilentlyContinue; Write-Output "Bing News & Weather removed."',
+    command: '$pkgs = @(Get-AppxPackage *BingNews*; Get-AppxPackage *BingWeather*); if ($pkgs.Count -eq 0) { Write-Output "Bing News & Weather not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Bing News & Weather removed."',
     autoAnswer: null
   },
-  bloat_clipchamp: { command: 'Get-AppxPackage *Clipchamp* | Remove-AppxPackage -ErrorAction SilentlyContinue; Write-Output "Clipchamp removed."', autoAnswer: null },
-  bloat_solitaire: { command: 'Get-AppxPackage *MicrosoftSolitaireCollection* | Remove-AppxPackage -ErrorAction SilentlyContinue; Write-Output "Microsoft Solitaire Collection removed."', autoAnswer: null },
-  bloat_teams: { command: 'Get-AppxPackage *MicrosoftTeams* | Remove-AppxPackage -ErrorAction SilentlyContinue; Get-AppxPackage *MSTeams* | Remove-AppxPackage -ErrorAction SilentlyContinue; Write-Output "Microsoft Teams removed."', autoAnswer: null },
-  bloat_feedback: { command: 'Get-AppxPackage *WindowsFeedbackHub* | Remove-AppxPackage -ErrorAction SilentlyContinue; Get-AppxPackage *Getstarted* | Remove-AppxPackage -ErrorAction SilentlyContinue; Write-Output "Feedback Hub & Tips removed."', autoAnswer: null },
-  bloat_cortana: { command: 'Get-AppxPackage *Microsoft.549981C3F5F10* | Remove-AppxPackage -ErrorAction SilentlyContinue; Get-AppxPackage *Microsoft.Copilot* | Remove-AppxPackage -ErrorAction SilentlyContinue; Write-Output "Cortana & Copilot removed."', autoAnswer: null }
+  bloat_clipchamp: { command: '$pkgs = @(Get-AppxPackage *Clipchamp*); if ($pkgs.Count -eq 0) { Write-Output "Clipchamp not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Clipchamp removed."', autoAnswer: null },
+  bloat_solitaire: { command: '$pkgs = @(Get-AppxPackage *MicrosoftSolitaireCollection*); if ($pkgs.Count -eq 0) { Write-Output "Microsoft Solitaire Collection not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Microsoft Solitaire Collection removed."', autoAnswer: null },
+  bloat_teams: { command: '$pkgs = @(Get-AppxPackage *MicrosoftTeams*; Get-AppxPackage *MSTeams*); if ($pkgs.Count -eq 0) { Write-Output "Microsoft Teams not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Microsoft Teams removed."', autoAnswer: null },
+  bloat_feedback: { command: '$pkgs = @(Get-AppxPackage *WindowsFeedbackHub*; Get-AppxPackage *Getstarted*); if ($pkgs.Count -eq 0) { Write-Output "Feedback Hub & Tips not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Feedback Hub & Tips removed."', autoAnswer: null },
+  bloat_cortana: { command: '$pkgs = @(Get-AppxPackage *Microsoft.549981C3F5F10*; Get-AppxPackage *Microsoft.Copilot*); if ($pkgs.Count -eq 0) { Write-Output "Cortana & Copilot not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Cortana & Copilot removed."', autoAnswer: null }
 };
 
-const LINUX_SPICETIFY_PRE = 'export PATH="$HOME/.spicetify:$HOME/.local/bin:$PATH"; if [ -d /opt/spotify ] && [ ! -w /opt/spotify/Apps ]; then pkexec chmod a+wr /opt/spotify /opt/spotify/Apps -R 2>/dev/null || true; fi';
+// Spicetify requires user write access to /opt/spotify/Apps to inject themes/extensions.
+// Security (K4): Grant write permission ONLY to the current user via POSIX ACL (setfacl) or user ownership,
+// and explicitly strip world-writable bits (o-w). NEVER use chmod a+w / o+w.
+const LINUX_SPICETIFY_PRE = 'export PATH="$HOME/.spicetify:$HOME/.local/bin:$PATH"; if [ -d /opt/spotify/Apps ] && [ ! -w /opt/spotify/Apps ]; then if command -v setfacl >/dev/null 2>&1; then pkexec bash -c "chmod -R o-w /opt/spotify && setfacl -R -m u:$1:rwX /opt/spotify/Apps && setfacl -m u:$1:rwX /opt/spotify" -- "$USER"; else pkexec bash -c "chown -R $1 /opt/spotify/Apps && chmod -R u+rwX,go-w /opt/spotify" -- "$USER"; fi; fi';
 
 const LINUX_ACTIONS = {
   spicetify_update: { command: `${LINUX_SPICETIFY_PRE}; spicetify update`, autoAnswer: null },
   spicetify_backup_apply: { command: `${LINUX_SPICETIFY_PRE}; spicetify backup apply`, autoAnswer: null },
   spicetify_upgrade: { command: `${LINUX_SPICETIFY_PRE}; spicetify upgrade`, autoAnswer: null },
   spicetify_restore: { command: `${LINUX_SPICETIFY_PRE}; spicetify restore`, autoAnswer: null },
-  spicetify_install_cli: {
-    command: 'tmp="/tmp/spicetify-install.sh"; curl -fsSL https://raw.githubusercontent.com/spicetify/cli/main/install.sh -o "$tmp"; echo "Verified download SHA256: $(sha256sum "$tmp" | awk \'{print $1}\')"; yes | sh "$tmp"',
-    autoAnswer: null
-  },
-  spicetify_install_marketplace: {
-    command: 'export PATH="$HOME/.spicetify:$PATH"; tmp="/tmp/spicetify-mkt.sh"; curl -fsSL https://raw.githubusercontent.com/spicetify/marketplace/main/resources/install.sh -o "$tmp"; echo "Verified download SHA256: $(sha256sum "$tmp" | awk \'{print $1}\')"; sh "$tmp"',
-    autoAnswer: null
-  },
+  spicetify_install_cli: { managedDownload: 'spicetify_cli_linux', autoAnswer: null },
+  spicetify_install_marketplace: { managedDownload: 'spicetify_mkt_linux', autoAnswer: null },
   setup_upgrade_all: {
     command: 'pkexec pacman -Syu --noconfirm && (if command -v paru >/dev/null 2>&1; then paru -Sua --noconfirm --sudo pkexec; elif command -v yay >/dev/null 2>&1; then yay -Sua --noconfirm --sudo pkexec; fi) && echo "System & AUR packages updated!"',
     autoAnswer: null
@@ -391,7 +468,7 @@ const LINUX_ACTIONS = {
     autoAnswer: null
   },
   sys_empty_bin: {
-    command: 'rm -rf "$HOME/.local/share/Trash/files/"* "$HOME/.local/share/Trash/info/"* 2>/dev/null || true; echo "Trash emptied."',
+    command: 'find "$HOME/.local/share/Trash/files" "$HOME/.local/share/Trash/info" -mindepth 1 -maxdepth 1 ! -type l -exec rm -rf -- {} + 2>/dev/null && echo "Trash emptied."',
     autoAnswer: null
   },
   sys_restart_explorer: {
@@ -400,22 +477,234 @@ const LINUX_ACTIONS = {
   },
   sys_reboot_uefi: { command: 'pkexec systemctl reboot --firmware-setup', autoAnswer: null },
   sys_stop_pc: { command: 'systemctl poweroff', autoAnswer: null },
-  gaming_install_vencord: {
-    command: 'url="https://github.com/Vencord/Installer/releases/latest/download/VencordInstallerCli-Linux"; bin="/tmp/VencordInstallerCli-Linux"; echo "Downloading Vencord CLI for Linux..."; curl -fsSL "$url" -o "$bin" && chmod +x "$bin" && echo "SHA256: $(sha256sum "$bin" | awk \'{print $1}\')" && "$bin" -install -branch stable',
-    autoAnswer: null
-  },
+  gaming_install_vencord: { managedDownload: 'vencord_linux', autoAnswer: null },
   bloat_bing: {
     command: 'orphans=$(pacman -Qtdq 2>/dev/null || true); if [ -n "$orphans" ]; then echo "Removing orphan packages: $orphans"; pkexec pacman -Rns --noconfirm $orphans; else echo "No orphan packages found."; fi',
     autoAnswer: null
   },
   bloat_clipchamp: { command: 'pkexec bash -c "if command -v paccache >/dev/null 2>&1; then paccache -ruk0; else pacman -Sc --noconfirm; fi" && echo "Uninstalled package cache cleared."', autoAnswer: null },
   bloat_solitaire: { command: 'pkexec journalctl --vacuum-size=100M && echo "Systemd journal trimmed to 100M."', autoAnswer: null },
-  bloat_teams: { command: 'rm -rf "$HOME/.cache/thumbnails/"* 2>/dev/null || true; echo "Thumbnail cache cleared."', autoAnswer: null },
+  bloat_teams: { command: 'find "$HOME/.cache/thumbnails" -mindepth 1 -maxdepth 2 -type f ! -type l -delete && echo "Thumbnail cache cleared."', autoAnswer: null },
   bloat_feedback: { command: 'pkexec bash -c "rm -rf /var/lib/systemd/coredump/* 2>/dev/null || true" && echo "Systemd coredumps cleared."', autoAnswer: null },
   bloat_cortana: { command: 'if command -v flatpak >/dev/null 2>&1; then flatpak uninstall --unused -y; else echo "Flatpak not installed (skipped)."; fi', autoAnswer: null }
 };
 
 const ACTIONS = IS_LINUX ? LINUX_ACTIONS : WIN_ACTIONS;
+
+/* ================= SECURE DOWNLOAD & VERIFICATION (K2) ================= */
+// Note: expectedSha256 is null until pinned against an official release checksum.
+// Fail-closed rule: if expectedSha256 is set, mismatch aborts immediately; if null,
+// Velt NEVER claims "Verified" and requires explicit main-process user approval showing URL + computed SHA256.
+const PINNED_DOWNLOADS = {
+  spicetify_cli_win: {
+    label: 'Spicetify CLI Installer (Windows)',
+    url: 'https://raw.githubusercontent.com/spicetify/cli/main/install.ps1',
+    allowedHosts: ['raw.githubusercontent.com'],
+    fileName: 'spicetify-install.ps1',
+    maxBytes: 2 * 1024 * 1024,
+    expectedSha256: null,
+    buildExec: (filePath) => ({ command: `& '${filePath.replace(/'/g, "''")}'`, autoAnswer: 'y\r\n' })
+  },
+  spicetify_mkt_win: {
+    label: 'Spicetify Marketplace Installer (Windows)',
+    url: 'https://raw.githubusercontent.com/spicetify/marketplace/main/resources/install.ps1',
+    allowedHosts: ['raw.githubusercontent.com'],
+    fileName: 'spicetify-marketplace-install.ps1',
+    maxBytes: 2 * 1024 * 1024,
+    expectedSha256: null,
+    buildExec: (filePath) => ({ command: `& '${filePath.replace(/'/g, "''")}'`, autoAnswer: null })
+  },
+  vencord_win: {
+    label: 'Vencord CLI Installer (Windows)',
+    url: 'https://github.com/Vencord/Installer/releases/latest/download/VencordInstallerCli.exe',
+    allowedHosts: ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'],
+    fileName: 'VencordInstallerCli.exe',
+    maxBytes: 60 * 1024 * 1024,
+    expectedSha256: null,
+    buildExec: (filePath) => ({ command: `& '${filePath.replace(/'/g, "''")}' -install -branch stable`, autoAnswer: null })
+  },
+  spicetify_cli_linux: {
+    label: 'Spicetify CLI Installer (Linux)',
+    url: 'https://raw.githubusercontent.com/spicetify/cli/main/install.sh',
+    allowedHosts: ['raw.githubusercontent.com'],
+    fileName: 'spicetify-install.sh',
+    maxBytes: 2 * 1024 * 1024,
+    expectedSha256: null,
+    buildExec: (filePath) => ({ command: `yes | sh ${shQuote(filePath)}`, autoAnswer: null })
+  },
+  spicetify_mkt_linux: {
+    label: 'Spicetify Marketplace Installer (Linux)',
+    url: 'https://raw.githubusercontent.com/spicetify/marketplace/main/resources/install.sh',
+    allowedHosts: ['raw.githubusercontent.com'],
+    fileName: 'spicetify-marketplace-install.sh',
+    maxBytes: 2 * 1024 * 1024,
+    expectedSha256: null,
+    buildExec: (filePath) => ({ command: `export PATH="$HOME/.spicetify:$PATH"; sh ${shQuote(filePath)}`, autoAnswer: null })
+  },
+  vencord_linux: {
+    label: 'Vencord CLI Installer (Linux)',
+    url: 'https://github.com/Vencord/Installer/releases/latest/download/VencordInstallerCli-Linux',
+    allowedHosts: ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'],
+    fileName: 'VencordInstallerCli-Linux',
+    maxBytes: 60 * 1024 * 1024,
+    expectedSha256: null,
+    buildExec: (filePath) => {
+      fs.chmodSync(filePath, 0o700);
+      return { command: `${shQuote(filePath)} -install -branch stable`, autoAnswer: null };
+    }
+  },
+  scoop_win: {
+    label: 'Scoop Package Manager Installer (Windows)',
+    url: 'https://get.scoop.sh',
+    allowedHosts: ['get.scoop.sh', 'raw.githubusercontent.com'],
+    fileName: 'install-scoop.ps1',
+    maxBytes: 2 * 1024 * 1024,
+    expectedSha256: null,
+    buildExec: (filePath) => ({
+      command: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; & '${filePath.replace(/'/g, "''")}'`,
+      autoAnswer: null
+    })
+  },
+  choco_win: {
+    label: 'Chocolatey Package Manager Installer (Windows)',
+    url: 'https://community.chocolatey.org/install.ps1',
+    allowedHosts: ['community.chocolatey.org', 'chocolatey.org'],
+    fileName: 'install-choco.ps1',
+    maxBytes: 2 * 1024 * 1024,
+    expectedSha256: null,
+    buildExec: (filePath) => ({
+      command: `Set-ExecutionPolicy Bypass -Scope Process -Force; & '${filePath.replace(/'/g, "''")}'`,
+      autoAnswer: null
+    })
+  }
+};
+
+async function downloadFileSecurely(url, allowedHosts, fileName, maxBytes = 20 * 1024 * 1024, timeoutMs = 30000) {
+  const hostSet = new Set(allowedHosts.map((h) => h.toLowerCase()));
+  let currentUrl = url;
+  if (!isAllowedHttpsUrl(currentUrl, hostSet)) {
+    throw new Error(`Blocked download URL (must be HTTPS on allowed host): ${currentUrl}`);
+  }
+
+  let res = null;
+  for (let hop = 0; hop < 5; hop++) {
+    res = await fetch(currentUrl, {
+      redirect: 'manual',
+      headers: { 'User-Agent': 'Velt-Downloader/2.5' },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const loc = res.headers.get('location');
+      if (!loc) throw new Error('Redirect response missing Location header.');
+      const nextUrl = new URL(loc, currentUrl).toString();
+      if (!isAllowedHttpsUrl(nextUrl, hostSet)) {
+        throw new Error(`Blocked redirect to untrusted host/protocol: ${nextUrl}`);
+      }
+      currentUrl = nextUrl;
+      continue;
+    }
+    break;
+  }
+  if (!res || !res.ok || !res.body) {
+    throw new Error(`Download failed (HTTP ${res ? res.status : 'unknown'}) from ${currentUrl}`);
+  }
+
+  const contentLen = Number(res.headers.get('content-length') || 0);
+  if (contentLen > maxBytes) {
+    throw new Error(`Download exceeds size limit (${formatSizeLabel(contentLen)} > ${formatSizeLabel(maxBytes)}).`);
+  }
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'velt-dl-'));
+  try { fs.chmodSync(tempDir, 0o700); } catch {}
+  const safeName = path.basename(fileName || 'download.bin');
+  const filePath = path.join(tempDir, safeName);
+
+  let downloaded = 0;
+  const writeStream = fs.createWriteStream(filePath, { mode: 0o600 });
+  try {
+    const reader = res.body.getReader();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      downloaded += value.byteLength;
+      if (downloaded > maxBytes) {
+        try { reader.cancel(); } catch {}
+        throw new Error(`Download exceeded maximum allowed size (${formatSizeLabel(maxBytes)}).`);
+      }
+      if (!writeStream.write(value)) {
+        await new Promise((resolve) => writeStream.once('drain', resolve));
+      }
+    }
+    await new Promise((resolve, reject) => {
+      writeStream.end();
+      writeStream.on('finish', resolve);
+      writeStream.on('error', reject);
+    });
+    const sha256 = await sha256File(filePath);
+    return { tempDir, filePath, finalUrl: currentUrl, size: downloaded, sha256 };
+  } catch (err) {
+    try { writeStream.destroy(); } catch {}
+    try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
+    throw err;
+  }
+}
+
+async function runManagedDownloadAction(key, actionId) {
+  if (!Object.prototype.hasOwnProperty.call(PINNED_DOWNLOADS, key)) {
+    return { ok: false, error: 'Unknown managed download.' };
+  }
+  const spec = PINNED_DOWNLOADS[key];
+  sendToUI('runner-output', { stream: 'meta', text: `Downloading ${spec.label} from ${spec.url}...` });
+
+  let dl;
+  try {
+    dl = await downloadFileSecurely(spec.url, spec.allowedHosts, spec.fileName, spec.maxBytes, 30000);
+  } catch (err) {
+    sendToUI('runner-output', { stream: 'stderr', text: err.message || 'Download failed.' });
+    return { ok: false, error: err.message || 'Download failed.' };
+  }
+
+  const cleanup = () => {
+    try { fs.rmSync(dl.tempDir, { recursive: true, force: true }); } catch {}
+  };
+
+  if (spec.expectedSha256) {
+    if (dl.sha256 !== String(spec.expectedSha256).toLowerCase()) {
+      cleanup();
+      const msg = `SHA256 mismatch for ${spec.label}! Expected ${spec.expectedSha256}, got ${dl.sha256}. Execution aborted.`;
+      sendToUI('runner-output', { stream: 'stderr', text: msg });
+      return { ok: false, error: msg };
+    }
+    sendToUI('runner-output', { stream: 'ok', text: `Verified pinned SHA256 for ${spec.label}: ${dl.sha256}` });
+  } else {
+    sendToUI('runner-output', { stream: 'meta', text: `Downloaded ${spec.label} (UNVERIFIED — no pinned SHA256). SHA256: ${dl.sha256}` });
+    const confirm = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'Confirm External Script / Binary Execution',
+      message: `Run downloaded installer: ${spec.label}?`,
+      detail: [
+        `Source URL: ${dl.finalUrl}`,
+        `File: ${dl.filePath} (${formatSizeLabel(dl.size)})`,
+        `Computed SHA256: ${dl.sha256}`,
+        '',
+        'NOTE: No pinned SHA256 checksum is configured for this upstream installer, so integrity was NOT verified automatically. Confirm only if you trust the source URL and checksum above.'
+      ].join('\n'),
+      buttons: ['Cancel', 'Approve & Run'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    });
+    if (confirm.response !== 1) {
+      cleanup();
+      sendToUI('runner-output', { stream: 'meta', text: `Execution canceled by user: ${spec.label}` });
+      return { ok: false, canceled: true };
+    }
+  }
+
+  const execSpec = spec.buildExec(dl.filePath);
+  return enqueueShellTask(execSpec.command, actionId || key, spec.label, execSpec.autoAnswer, cleanup);
+}
+
 
 let mainWindow = null;
 let tray = null;
@@ -535,30 +824,73 @@ function sendToUI(channel, payload) {
   }
 }
 
-function runShellQuick(command, timeoutMs = 8000) {
+function killProcessTree(child) {
+  if (!child) return;
+  const pid = child.pid;
+  try {
+    if (IS_WIN && pid) {
+      const sysRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+      spawn(path.join(sysRoot, 'System32', 'taskkill.exe'), ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+    } else if (IS_LINUX && pid) {
+      try { process.kill(-pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch {} }
+      setTimeout(() => {
+        try { process.kill(-pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch {} }
+      }, 1500);
+    } else {
+      child.kill('SIGTERM');
+    }
+  } catch {}
+}
+
+function getWindowsPowerShellExe() {
+  const sysRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+  return path.join(sysRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+}
+
+function runShellQuick(command, timeoutMs = 8000, maxOutputBytes = 512 * 1024) {
   return new Promise((resolve) => {
-    const bin = IS_LINUX ? '/bin/bash' : 'powershell.exe';
+    const bin = IS_LINUX ? '/bin/bash' : getWindowsPowerShellExe();
     const args = IS_LINUX
       ? ['-lc', command]
       : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command];
 
-    const child = spawn(bin, args, { windowsHide: true });
+    let child;
+    try {
+      child = spawn(bin, args, { windowsHide: true, detached: IS_LINUX });
+    } catch (e) {
+      return resolve({ ok: false, stdout: '', stderr: (e && e.message) || 'Spawn failed' });
+    }
+
     let out = '';
     let err = '';
+    let settled = false;
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(res);
+    };
+
     const timer = setTimeout(() => {
-      try { child.kill(); } catch {}
-      resolve({ ok: false, stdout: out.trim(), stderr: 'Timeout' });
+      killProcessTree(child);
+      finish({ ok: false, stdout: stripAnsi(out).trim(), stderr: 'Timeout' });
     }, timeoutMs);
 
-    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
-    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
+    if (child.stdout) {
+      child.stdout.on('data', (d) => {
+        if (out.length < maxOutputBytes) out += d.toString('utf8').slice(0, maxOutputBytes - out.length);
+      });
+    }
+    if (child.stderr) {
+      child.stderr.on('data', (d) => {
+        if (err.length < maxOutputBytes) err += d.toString('utf8').slice(0, maxOutputBytes - err.length);
+      });
+    }
     child.on('error', (e) => {
-      clearTimeout(timer);
-      resolve({ ok: false, stdout: '', stderr: e.message });
+      finish({ ok: false, stdout: '', stderr: (e && e.message) || 'Process error' });
     });
     child.on('close', (code) => {
-      clearTimeout(timer);
-      resolve({
+      finish({
         ok: code === 0,
         code,
         stdout: stripAnsi(out).trim(),
@@ -635,15 +967,10 @@ function emitQueueState() {
   });
 }
 
-function enqueueShellTask(command, actionId, label, autoAnswer = null, onDone = null) {
-  const job = {
-    id: `job_${queueSeq++}`,
-    command,
-    actionId,
-    label: label || actionId,
-    autoAnswer,
-    onDone
-  };
+const DEFAULT_JOB_TIMEOUT_MS = 15 * 60 * 1000;
+const MAX_JOB_OUTPUT_BYTES = 2 * 1024 * 1024;
+
+function enqueueJobObject(job) {
   if (activeChild) {
     taskQueue.push(job);
     sendToUI('runner-output', { stream: 'meta', text: `[Queue] Added: ${job.label} (${taskQueue.length} pending)` });
@@ -654,6 +981,38 @@ function enqueueShellTask(command, actionId, label, autoAnswer = null, onDone = 
   return { ok: true, queued: false, jobId: job.id };
 }
 
+function enqueueShellTask(command, actionId, label, autoAnswer = null, onDone = null, timeoutMs = DEFAULT_JOB_TIMEOUT_MS) {
+  if (typeof command !== 'string' || !command.trim()) {
+    return { ok: false, error: 'Invalid empty shell command.' };
+  }
+  return enqueueJobObject({
+    id: `job_${queueSeq++}`,
+    command,
+    argv: null,
+    actionId,
+    label: label || actionId,
+    autoAnswer,
+    onDone,
+    timeoutMs
+  });
+}
+
+function enqueueArgvTask(bin, args, actionId, label, timeoutMs = 60000, onDone = null) {
+  if (typeof bin !== 'string' || !bin.trim() || !Array.isArray(args)) {
+    return { ok: false, error: 'Invalid command arguments.' };
+  }
+  return enqueueJobObject({
+    id: `job_${queueSeq++}`,
+    command: `${bin} ${args.join(' ')}`,
+    argv: { bin, args },
+    actionId,
+    label: label || actionId,
+    autoAnswer: null,
+    onDone,
+    timeoutMs
+  });
+}
+
 function startShellJob(job) {
   const startedAt = Date.now();
   sendToUI('runner-status', { running: true, actionId: job.actionId, command: job.label });
@@ -661,7 +1020,10 @@ function startShellJob(job) {
 
   let bin;
   let args;
-  if (IS_LINUX) {
+  if (job.argv) {
+    bin = job.argv.bin;
+    args = job.argv.args;
+  } else if (IS_LINUX) {
     bin = '/bin/bash';
     args = ['-lc', job.command];
   } else {
@@ -671,20 +1033,59 @@ function startShellJob(job) {
       '$OutputEncoding = [System.Text.Encoding]::UTF8',
       job.command
     ].join('; ');
-    bin = 'powershell.exe';
+    bin = getWindowsPowerShellExe();
     args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript];
     if (!job.autoAnswer) args.unshift('-NonInteractive');
   }
+
+  let finished = false;
+  let jobTimer = null;
+  let autoAnswerTimer = null;
+  let emittedBytes = 0;
+  let truncatedNotified = false;
+
+  const finishJob = (code) => {
+    if (finished) return;
+    finished = true;
+    if (jobTimer) clearTimeout(jobTimer);
+    if (autoAnswerTimer) clearTimeout(autoAnswerTimer);
+
+    const durationMs = Date.now() - startedAt;
+    activeChild = null;
+    const success = code === 0;
+    sendToUI('runner-status', { running: false, actionId: job.actionId, success, code: typeof code === 'number' ? code : -1, durationMs });
+    if (durationMs > 4000) {
+      showToast('Velt', success ? `Completed: ${job.label}` : `Failed: ${job.label} (code ${code})`);
+    }
+    if (typeof job.onDone === 'function') {
+      try { job.onDone(success); } catch {}
+    }
+    if (taskQueue.length > 0) {
+      const nextJob = taskQueue.shift();
+      emitQueueState();
+      startShellJob(nextJob);
+    } else {
+      emitQueueState();
+    }
+  };
 
   try {
     const child = spawn(bin, args, { windowsHide: true, detached: IS_LINUX });
     activeChild = child;
     emitQueueState();
 
+    const timeoutMs = Number(job.timeoutMs) > 0 ? Number(job.timeoutMs) : DEFAULT_JOB_TIMEOUT_MS;
+    jobTimer = setTimeout(() => {
+      if (finished) return;
+      sendToUI('runner-output', { stream: 'stderr', text: `Job timed out after ${Math.round(timeoutMs / 1000)}s: ${job.label}` });
+      killProcessTree(child);
+      finishJob(-1);
+    }, timeoutMs);
+
     if (job.autoAnswer && child.stdin) {
-      setTimeout(() => {
+      autoAnswerTimer = setTimeout(() => {
         try {
-          if (activeChild === child && !child.killed) {
+          if (!finished && activeChild === child && !child.killed) {
             child.stdin.write(job.autoAnswer);
             child.stdin.end();
           }
@@ -693,59 +1094,40 @@ function startShellJob(job) {
     }
 
     const emitLines = (chunk, streamType) => {
-      const cleaned = stripAnsi(chunk.toString('utf8'));
+      const text = chunk.toString('utf8');
+      emittedBytes += chunk.byteLength;
+      if (emittedBytes > MAX_JOB_OUTPUT_BYTES) {
+        if (!truncatedNotified) {
+          truncatedNotified = true;
+          sendToUI('runner-output', { stream: 'meta', text: '[Output truncated in UI after 2 MB; process continues...]' });
+        }
+        return;
+      }
+      const cleaned = stripAnsi(text);
       for (const line of cleaned.split(/\r?\n/)) {
         if (line.trim().length > 0) sendToUI('runner-output', { stream: streamType, text: line });
       }
     };
 
-    child.stdout.on('data', (chunk) => emitLines(chunk, 'stdout'));
-    child.stderr.on('data', (chunk) => emitLines(chunk, 'stderr'));
-
-    const finishJob = (code) => {
-      const durationMs = Date.now() - startedAt;
-      activeChild = null;
-      const success = code === 0;
-      sendToUI('runner-status', { running: false, actionId: job.actionId, success, code: typeof code === 'number' ? code : -1, durationMs });
-      if (durationMs > 4000) {
-        showToast('Velt', success ? `Completed: ${job.label}` : `Failed: ${job.label} (code ${code})`);
-      }
-      if (typeof job.onDone === 'function') {
-        try { job.onDone(success); } catch {}
-      }
-      if (taskQueue.length > 0) {
-        const nextJob = taskQueue.shift();
-        emitQueueState();
-        startShellJob(nextJob);
-      } else {
-        emitQueueState();
-      }
-    };
+    if (child.stdout) child.stdout.on('data', (chunk) => emitLines(chunk, 'stdout'));
+    if (child.stderr) child.stderr.on('data', (chunk) => emitLines(chunk, 'stderr'));
 
     child.on('error', (err) => {
-      sendToUI('runner-output', { stream: 'stderr', text: err.message });
+      sendToUI('runner-output', { stream: 'stderr', text: (err && err.message) || 'Spawn error.' });
       finishJob(-1);
     });
 
     child.on('close', (code) => finishJob(code));
   } catch (err) {
-    activeChild = null;
-    emitQueueState();
-    sendToUI('runner-output', { stream: 'stderr', text: err.message || 'Failed to start shell.' });
+    sendToUI('runner-output', { stream: 'stderr', text: (err && err.message) || 'Failed to start process.' });
+    finishJob(-1);
   }
 }
 
 function cancelActiveAction() {
   if (!activeChild) return { ok: false };
   try {
-    const pid = activeChild.pid;
-    if (IS_WIN && pid) {
-      spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true });
-    } else if (IS_LINUX && pid) {
-      try { process.kill(-pid, 'SIGTERM'); } catch { activeChild.kill('SIGTERM'); }
-    } else {
-      activeChild.kill();
-    }
+    killProcessTree(activeChild);
     sendToUI('runner-output', { stream: 'stderr', text: 'Process terminated by user.' });
     return { ok: true };
   } catch {
@@ -878,8 +1260,8 @@ const LINUX_REVERSIBLE_TWEAKS = {
 const REVERSIBLE_TWEAKS = IS_LINUX ? LINUX_REVERSIBLE_TWEAKS : WIN_REVERSIBLE_TWEAKS;
 
 async function applyReversibleTweak(tweakId) {
+  if (typeof tweakId !== 'string' || !Object.prototype.hasOwnProperty.call(REVERSIBLE_TWEAKS, tweakId)) return { ok: false, error: 'Unknown tweak.' };
   const tw = REVERSIBLE_TWEAKS[tweakId];
-  if (!tw) return { ok: false, error: 'Unknown tweak.' };
 
   const backups = loadJsonFile('tweak-backups.json', {});
   if (!backups[tweakId]) {
@@ -895,8 +1277,8 @@ async function applyReversibleTweak(tweakId) {
 }
 
 async function restoreReversibleTweak(tweakId) {
+  if (typeof tweakId !== 'string' || !Object.prototype.hasOwnProperty.call(REVERSIBLE_TWEAKS, tweakId)) return { ok: false, error: 'Unknown tweak.' };
   const tw = REVERSIBLE_TWEAKS[tweakId];
-  if (!tw) return { ok: false, error: 'Unknown tweak.' };
 
   const backups = loadJsonFile('tweak-backups.json', {});
   const prev = backups[tweakId] ? backups[tweakId].original : null;
@@ -1048,6 +1430,55 @@ async function scanDirStats(dirPath, depth = 0, maxDepth = 6) {
   return { bytes, files, accessDenied };
 }
 
+async function confirmDangerousAction(title, message, detail, confirmLabel = 'Confirm') {
+  const res = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    title,
+    message,
+    detail,
+    buttons: ['Cancel', confirmLabel],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true
+  });
+  return res.response === 1;
+}
+
+function isPathStrictlyInside(parentReal, childPath) {
+  try {
+    const childReal = fs.realpathSync(childPath);
+    const rel = path.relative(parentReal, childReal);
+    return Boolean(rel && !rel.startsWith('..') && !path.isAbsolute(rel));
+  } catch {
+    return false;
+  }
+}
+
+async function safeRemoveNoFollow(targetPath, rootReal) {
+  const lst = await fs.promises.lstat(targetPath);
+  if (lst.isSymbolicLink()) {
+    return { removed: false, bytes: 0, skipped: true };
+  }
+  if (!isPathStrictlyInside(rootReal, targetPath)) {
+    return { removed: false, bytes: 0, skipped: true };
+  }
+  if (lst.isDirectory()) {
+    let bytes = 0;
+    const entries = await fs.promises.readdir(targetPath, { withFileTypes: true });
+    for (const entry of entries) {
+      const child = path.join(targetPath, entry.name);
+      try {
+        const sub = await safeRemoveNoFollow(child, rootReal);
+        bytes += sub.bytes;
+      } catch {}
+    }
+    await fs.promises.rmdir(targetPath);
+    return { removed: true, bytes, skipped: false };
+  }
+  await fs.promises.unlink(targetPath);
+  return { removed: true, bytes: lst.size || 0, skipped: false };
+}
+
 async function cleanFolderList(dirs, label) {
   let freedBytes = 0;
   let removedItems = 0;
@@ -1055,23 +1486,26 @@ async function cleanFolderList(dirs, label) {
   let accessDenied = false;
   sendToUI('runner-output', { stream: 'meta', text: `Cleaning ${label}: ${dirs.join(', ')}` });
   for (const dir of dirs) {
+    let rootReal;
+    try {
+      const rootLstat = await fs.promises.lstat(dir);
+      if (rootLstat.isSymbolicLink() || !rootLstat.isDirectory()) continue;
+      rootReal = fs.realpathSync(dir);
+    } catch { continue; }
+
     let entries = [];
     try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); }
     catch (err) { if (err && (err.code === 'EACCES' || err.code === 'EPERM')) accessDenied = true; continue; }
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
       try {
-        if (entry.isSymbolicLink()) continue;
-        let itemSize = 0;
-        if (entry.isDirectory()) {
-          itemSize = (await scanDirStats(full, 0)).bytes;
-          await fs.promises.rm(full, { recursive: true, force: true });
+        const res = await safeRemoveNoFollow(full, rootReal);
+        if (res.removed) {
+          freedBytes += res.bytes;
+          removedItems += 1;
         } else {
-          itemSize = (await fs.promises.stat(full)).size;
-          await fs.promises.unlink(full);
+          skippedItems += 1;
         }
-        freedBytes += itemSize;
-        removedItems += 1;
       } catch { skippedItems += 1; }
     }
   }
@@ -1550,8 +1984,15 @@ function resolveKnownGameById(gameId) {
   if (cachedGamesMap.has(id)) return cachedGamesMap.get(id);
   const custom = loadCustomGames().find((g) => g.id === id);
   if (custom) {
-    const meta = loadGamesMeta()[id] || {};
-    const normalized = { ...custom, platform: 'custom', platformLabel: 'Custom', ...meta };
+    const rawMeta = loadGamesMeta()[id] || {};
+    const safeMeta = sanitizeGameMetaPatch(rawMeta);
+    const normalized = {
+      ...custom,
+      platform: 'custom',
+      platformLabel: 'Custom',
+      ...(safeMeta.ok ? safeMeta.patch : {}),
+      modDir: typeof rawMeta.modDir === 'string' ? rawMeta.modDir : ''
+    };
     cachedGamesMap.set(id, normalized);
     return normalized;
   }
@@ -1712,19 +2153,35 @@ function pickReleaseAssetForPlatform(assets) {
   );
 }
 
+const MAX_UPDATE_BYTES = 250 * 1024 * 1024; // 250 MB safety cap
+const UPDATE_TIMEOUT_MS = 120 * 1000;
+
 async function checkForUpdates(isManual = false) {
   const currentVersion = app.getVersion();
   try {
-    const res = await fetch(`${GITHUB_API}/repos/${UPDATE_CONFIG.owner}/${UPDATE_CONFIG.repo}/releases/latest`, { headers: getGithubHeaders() });
+    const res = await fetch(`${GITHUB_API}/repos/${UPDATE_CONFIG.owner}/${UPDATE_CONFIG.repo}/releases/latest`, {
+      headers: getGithubHeaders(),
+      signal: AbortSignal.timeout(15000)
+    });
     if (res.status === 404) return { ok: false, currentVersion, error: 'No published GitHub Release found yet (repository must be public).' };
     if (!res.ok) return { ok: false, currentVersion, error: `GitHub API error (HTTP ${res.status})` };
 
     const release = await res.json();
+    if (!release || release.draft || release.prerelease) {
+      return { ok: true, updateAvailable: false, currentVersion, isManual };
+    }
+
     const latestVersion = String(release.tag_name || '').replace(/^v/i, '').trim();
+    if (!latestVersion || isPrereleaseVersion(latestVersion)) {
+      return { ok: true, updateAvailable: false, currentVersion, isManual };
+    }
+
     const assets = Array.isArray(release.assets) ? release.assets : [];
     const setupAsset = pickReleaseAssetForPlatform(assets);
+    if (!setupAsset || !isAllowedGithubUrl(setupAsset.url, ALLOWED_GITHUB_API_HOSTS)) {
+      return { ok: true, updateAvailable: false, currentVersion, isManual };
+    }
 
-    if (!latestVersion || !setupAsset) return { ok: true, updateAvailable: false, currentVersion };
     if (compareVersions(latestVersion, currentVersion) > 0) {
       requiredUpdateInfo = {
         currentVersion,
@@ -1733,8 +2190,8 @@ async function checkForUpdates(isManual = false) {
         title: release.name || `Velt v${latestVersion}`,
         notes: (release.body || '').trim(),
         assetUrl: setupAsset.url,
-        assetName: setupAsset.name,
-        assetSize: setupAsset.size || 0
+        assetName: path.basename(String(setupAsset.name || '')),
+        assetSize: Number(setupAsset.size || 0)
       };
       sendToUI('update-required', requiredUpdateInfo);
       showToast('Velt Update Available', `Velt v${latestVersion} is ready to install.`);
@@ -1751,32 +2208,68 @@ async function downloadAndInstallUpdate() {
   if (isDownloadingUpdate) return { ok: false, error: 'Update download already in progress.' };
   if (!app.isPackaged) return { ok: false, error: 'Self-update is only available in packaged builds.' };
 
-  const outFileName = IS_LINUX ? requiredUpdateInfo.assetName : 'Velt-Setup-update.exe';
-  const setupPath = path.join(os.tmpdir(), outFileName);
+  const currentVersion = app.getVersion();
+  if (isPrereleaseVersion(requiredUpdateInfo.latestVersion) || compareVersions(requiredUpdateInfo.latestVersion, currentVersion) <= 0) {
+    return { ok: false, error: 'Blocked update: target version is not newer than current version or is a prerelease.' };
+  }
+  if (!isAllowedGithubUrl(requiredUpdateInfo.assetUrl, ALLOWED_GITHUB_API_HOSTS)) {
+    return { ok: false, error: 'Blocked update: untrusted asset URL host.' };
+  }
+  if (requiredUpdateInfo.assetSize > MAX_UPDATE_BYTES) {
+    return { ok: false, error: `Blocked update: file exceeds maximum allowed size (${formatSizeLabel(MAX_UPDATE_BYTES)}).` };
+  }
+
+  let tempDir = '';
+  let setupPath = '';
   isDownloadingUpdate = true;
   sendToUI('update-progress', { stage: 'connecting', percent: 0, downloaded: 0, total: requiredUpdateInfo.assetSize || 0 });
 
   try {
-    const apiRes = await fetch(requiredUpdateInfo.assetUrl, { headers: getGithubHeaders('application/octet-stream'), redirect: 'manual' });
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'velt-upd-'));
+    try { fs.chmodSync(tempDir, 0o700); } catch {}
+    const safeAssetName = path.basename(requiredUpdateInfo.assetName || (IS_LINUX ? 'Velt-Linux.AppImage' : 'Velt-Setup.exe'));
+    setupPath = path.join(tempDir, safeAssetName);
+
+    const apiRes = await fetch(requiredUpdateInfo.assetUrl, {
+      headers: getGithubHeaders('application/octet-stream'),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(UPDATE_TIMEOUT_MS)
+    });
     let downloadRes = apiRes;
     if ([301, 302, 303, 307, 308].includes(apiRes.status)) {
       const redirectUrl = apiRes.headers.get('location');
       if (!redirectUrl) throw new Error('Missing redirect location from GitHub.');
-      downloadRes = await fetch(redirectUrl);
+      const resolvedRedirect = new URL(redirectUrl, requiredUpdateInfo.assetUrl).toString();
+      if (!isAllowedGithubUrl(resolvedRedirect, ALLOWED_GITHUB_DOWNLOAD_HOSTS)) {
+        throw new Error(`Blocked update redirect to untrusted host: ${resolvedRedirect}`);
+      }
+      downloadRes = await fetch(resolvedRedirect, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(UPDATE_TIMEOUT_MS)
+      });
     }
     if (!downloadRes.ok || !downloadRes.body) throw new Error(`Download failed (HTTP ${downloadRes.status})`);
 
     const totalBytes = Number(downloadRes.headers.get('content-length')) || requiredUpdateInfo.assetSize || 0;
+    if (totalBytes > MAX_UPDATE_BYTES) {
+      throw new Error(`Update exceeds maximum allowed size (${formatSizeLabel(MAX_UPDATE_BYTES)}).`);
+    }
+
     const reader = downloadRes.body.getReader();
-    const writeStream = fs.createWriteStream(setupPath);
+    const writeStream = fs.createWriteStream(setupPath, { mode: 0o600 });
     let downloadedBytes = 0;
     let lastEmit = 0;
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (!writeStream.write(value)) await new Promise((resolve) => writeStream.once('drain', resolve));
       downloadedBytes += value.byteLength;
+      if (downloadedBytes > MAX_UPDATE_BYTES) {
+        try { reader.cancel(); } catch {}
+        try { writeStream.destroy(); } catch {}
+        throw new Error(`Update download exceeded size cap (${formatSizeLabel(MAX_UPDATE_BYTES)}).`);
+      }
+      if (!writeStream.write(value)) await new Promise((resolve) => writeStream.once('drain', resolve));
       const now = Date.now();
       if (now - lastEmit > 120 || downloadedBytes === totalBytes) {
         lastEmit = now;
@@ -1793,11 +2286,9 @@ async function downloadAndInstallUpdate() {
       fs.readSync(fd, headerBuf, 0, 2, 0);
       fs.closeSync(fd);
       if (stat.size < 5 * 1024 * 1024 || headerBuf.toString('ascii') !== 'MZ') {
-        fs.unlinkSync(setupPath);
         throw new Error('Downloaded installer is corrupted or not a valid Windows .exe.');
       }
     } else if (stat.size < 5 * 1024 * 1024) {
-      fs.unlinkSync(setupPath);
       throw new Error('Downloaded Linux package appears corrupted.');
     }
 
@@ -1811,20 +2302,38 @@ async function downloadAndInstallUpdate() {
       if (setupPath.toLowerCase().endsWith('.pacman')) {
         const res = await runShellQuick(`pkexec pacman -U --noconfirm ${shQuote(setupPath)}`, 120000);
         if (!res.ok) throw new Error(res.stderr || 'pacman -U failed.');
+        try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
         app.relaunch();
         app.exit(0);
         return { ok: true };
       }
       if (process.env.APPIMAGE && fs.existsSync(process.env.APPIMAGE)) {
-        fs.chmodSync(setupPath, 0o755);
-        fs.copyFileSync(setupPath, process.env.APPIMAGE);
-        fs.chmodSync(process.env.APPIMAGE, 0o755);
-        const child = spawn(process.env.APPIMAGE, [], { detached: true, stdio: 'ignore' });
-        child.unref();
-        setTimeout(() => app.exit(0), 300);
-        return { ok: true };
+        const targetImg = process.env.APPIMAGE;
+        const stagedPath = `${targetImg}.new.${crypto.randomBytes(4).toString('hex')}`;
+        const backupPath = `${targetImg}.bak`;
+        try {
+          fs.copyFileSync(setupPath, stagedPath);
+          fs.chmodSync(stagedPath, 0o755);
+          if (fs.existsSync(backupPath)) fs.unlinkSync(backupPath);
+          fs.renameSync(targetImg, backupPath);
+          fs.renameSync(stagedPath, targetImg);
+          try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
+          const child = spawn(targetImg, [], { detached: true, stdio: 'ignore' });
+          child.unref();
+          try { if (fs.existsSync(backupPath)) fs.unlinkSync(backupPath); } catch {}
+          setTimeout(() => app.exit(0), 300);
+          return { ok: true };
+        } catch (swapErr) {
+          try { if (fs.existsSync(stagedPath)) fs.unlinkSync(stagedPath); } catch {}
+          try {
+            if (!fs.existsSync(targetImg) && fs.existsSync(backupPath)) {
+              fs.renameSync(backupPath, targetImg);
+            }
+          } catch {}
+          throw new Error(`Atomic AppImage update failed (rolled back): ${swapErr.message}`);
+        }
       }
-      fs.chmodSync(setupPath, 0o755);
+      fs.chmodSync(setupPath, 0o700);
       const child = spawn(setupPath, [], { detached: true, stdio: 'ignore' });
       child.unref();
       setTimeout(() => app.exit(0), 300);
@@ -1836,10 +2345,13 @@ async function downloadAndInstallUpdate() {
     setTimeout(() => app.exit(0), 300);
     return { ok: true };
   } catch (err) {
-    isDownloadingUpdate = false;
-    try { if (fs.existsSync(setupPath)) fs.unlinkSync(setupPath); } catch {}
+    if (tempDir) {
+      try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch {}
+    }
     sendToUI('update-error', err.message || 'Unknown error during update.');
     return { ok: false, error: err.message || 'Unknown error during update.' };
+  } finally {
+    isDownloadingUpdate = false;
   }
 }
 
@@ -1849,7 +2361,7 @@ function refreshTrayMenu() {
   const favGames = Array.from(cachedGamesMap.values()).filter((g) => g.favorite).slice(0, 5);
   const template = [
     { label: 'Open Velt', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); } } },
-    { label: IS_LINUX ? 'Clean Cache' : 'Clean Temp', click: () => cleanFolderList(getTempDirs(), IS_LINUX ? 'Cache' : 'Temp') },
+    { label: IS_LINUX ? 'Clean Cache' : 'Clean Temp', click: async () => { const dirs = getTempDirs(); const ok = await confirmDangerousAction(IS_LINUX ? 'Confirm Cache Cleanup' : 'Confirm Temp Cleanup', 'Clean temporary files now?', dirs.join('\n'), 'Clean Now'); if (ok) cleanFolderList(dirs, IS_LINUX ? 'Cache' : 'Temp'); } },
     { label: 'Check for Updates', click: () => checkForUpdates(true) }
   ];
   if (favGames.length > 0) {
@@ -1891,12 +2403,26 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
       spellcheck: false,
       backgroundThrottling: true
     }
   });
 
   mainWindow.setMenu(null);
+
+  const allowedAppIndexUrl = require('url').pathToFileURL(path.join(__dirname, 'index.html')).href;
+  mainWindow.webContents.on('will-navigate', (event, navUrl) => {
+    if (navUrl !== allowedAppIndexUrl) {
+      event.preventDefault();
+      appendLogFile('warn', `Blocked unexpected navigation to: ${navUrl}`);
+    }
+  });
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    appendLogFile('warn', `Blocked window.open request for: ${url}`);
+    return { action: 'deny' };
+  });
+
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('close', (e) => {
     if (!isQuitting && getSettings().minimizeToTray) {
@@ -1915,16 +2441,49 @@ app.on('second-instance', () => {
   }
 });
 
-/* ================= IPC HANDLERS ================= */
-ipcMain.on('win-minimize', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize(); });
-ipcMain.on('win-maximize', () => {
+/* ================= IPC HANDLERS (HARDENED SENDER CHECK — K7) ================= */
+function isTrustedIpcSender(event) {
+  return Boolean(mainWindow && !mainWindow.isDestroyed() && event && event.sender === mainWindow.webContents);
+}
+
+function onSecureIpc(channel, listener) {
+  ipcMain.on(channel, (event, ...args) => {
+    if (!isTrustedIpcSender(event)) {
+      appendLogFile('warn', `Rejected untrusted ipcMain.on('${channel}') call.`);
+      return;
+    }
+    return listener(event, ...args);
+  });
+}
+
+function handleSecureIpc(channel, listener) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedIpcSender(event)) {
+      appendLogFile('warn', `Rejected untrusted ipcMain.handle('${channel}') call.`);
+      return { ok: false, error: 'Unauthorized IPC sender.' };
+    }
+    return listener(event, ...args);
+  });
+}
+
+const ALLOWED_EXTERNAL_HOSTS = new Set([
+  'github.com',
+  'velt.hu',
+  'dc.velt.hu',
+  'spicetify.app',
+  'www.spotify.com',
+  'spotify.com'
+]);
+
+onSecureIpc('win-minimize', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize(); });
+onSecureIpc('win-maximize', () => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMaximized()) mainWindow.unmaximize();
   else mainWindow.maximize();
 });
-ipcMain.on('win-close', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close(); });
+onSecureIpc('win-close', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close(); });
 
-ipcMain.handle('app-meta', () => ({
+handleSecureIpc('app-meta', () => ({
   version: app.getVersion(),
   platform: process.platform,
   isLinux: IS_LINUX,
@@ -1938,18 +2497,18 @@ ipcMain.handle('app-meta', () => ({
   presets: SETUP_PRESETS
 }));
 
-ipcMain.handle('app-locales', () => {
+handleSecureIpc('app-locales', () => {
   const readLoc = (name) => {
     try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'locales', `${name}.json`), 'utf8')); }
     catch { return {}; }
   };
   return { en: readLoc('en'), hu: readLoc('hu') };
 });
-ipcMain.handle('app-is-admin', () => (IS_LINUX ? true : isAdmin()));
-ipcMain.handle('app-relaunch-admin', () => relaunchAsAdmin(app));
-ipcMain.handle('env-check', () => checkEnvironment());
-ipcMain.handle('winget-check', () => checkPkgManagerStatus());
-ipcMain.handle('winget-repair', () => {
+handleSecureIpc('app-is-admin', () => (IS_LINUX ? true : isAdmin()));
+handleSecureIpc('app-relaunch-admin', () => relaunchAsAdmin(app));
+handleSecureIpc('env-check', () => checkEnvironment());
+handleSecureIpc('winget-check', () => checkPkgManagerStatus());
+handleSecureIpc('winget-repair', () => {
   if (IS_LINUX) {
     return enqueueShellTask(
       'pkexec pacman -Sy --noconfirm && (if command -v cachyos-rate-mirrors >/dev/null 2>&1; then pkexec cachyos-rate-mirrors; fi) && echo "CachyOS / Arch package databases refreshed."',
@@ -1964,9 +2523,17 @@ ipcMain.handle('winget-repair', () => {
   );
 });
 
-ipcMain.handle('settings-get', () => getSettings());
-ipcMain.handle('settings-set', (_, patch) => {
-  const p = (patch && typeof patch === 'object') ? patch : {};
+handleSecureIpc('settings-get', () => getSettings());
+handleSecureIpc('settings-set', (_, patch) => {
+  const vRes = validateSettingsPatch(patch);
+  if (!vRes.ok) {
+    appendLogFile('warn', `Rejected invalid settings-set payload: ${vRes.error}`);
+    return { ok: false, error: vRes.error };
+  }
+  if (vRes.unknownKeys.length > 0) {
+    appendLogFile('warn', `Ignored unknown settings keys: ${vRes.unknownKeys.join(', ')}`);
+  }
+  const p = vRes.patch;
   let autostartRes = null;
   if (Object.prototype.hasOwnProperty.call(p, 'openAtLogin')) {
     autostartRes = applyAutostartSetting(Boolean(p.openAtLogin));
@@ -1979,37 +2546,85 @@ ipcMain.handle('settings-set', (_, patch) => {
       sendToUI('runner-output', { stream: 'stderr', text: autostartRes.error });
     }
   }
-  const next = { ...getSettings(), ...p };
-  if (autostartRes && autostartRes.ok) next.openAtLogin = Boolean(p.openAtLogin);
+  const current = getSettings();
+  const next = {
+    minimizeToTray: Object.prototype.hasOwnProperty.call(p, 'minimizeToTray') ? p.minimizeToTray : current.minimizeToTray,
+    notifications: Object.prototype.hasOwnProperty.call(p, 'notifications') ? p.notifications : current.notifications,
+    openAtLogin: (autostartRes && autostartRes.ok) ? p.openAtLogin : current.openAtLogin
+  };
   saveJsonFile('settings.json', next);
   return { ok: autostartRes ? autostartRes.ok : true, settings: next, error: autostartRes && !autostartRes.ok ? autostartRes.error : undefined };
 });
 
 // Actions & Queue
-ipcMain.handle('run-action', (_, actionId) => {
+const DESTRUCTIVE_ACTION_CONFIRMATIONS = {
+  sys_stop_pc: {
+    title: 'Confirm PC Shutdown',
+    message: 'Shut down this PC immediately?',
+    detail: 'All unsaved work in open applications will be lost immediately.'
+  },
+  sys_reboot_uefi: {
+    title: 'Confirm UEFI / BIOS Reboot',
+    message: 'Restart this PC directly into UEFI / BIOS firmware setup?',
+    detail: 'All open applications will close and the system will reboot.'
+  },
+  sys_empty_bin: {
+    title: 'Confirm Empty Recycle Bin / Trash',
+    message: 'Permanently delete all items in Recycle Bin / Trash?',
+    detail: 'This operation cannot be undone.'
+  },
+  setup_upgrade_all: {
+    title: 'Confirm Full System / Package Upgrade',
+    message: IS_LINUX ? 'Run full system & AUR upgrade (pacman -Syu)?' : 'Upgrade all installed apps via winget upgrade --all?',
+    detail: 'This will update installed packages automatically across your system.'
+  },
+  setup_disk_cleanup: {
+    title: 'Confirm Cleanup',
+    message: IS_LINUX ? 'Clean pacman cache and vacuum systemd journal (7 days)?' : 'Launch Windows Disk Cleanup?',
+    detail: IS_LINUX ? 'Removes older cached pacman packages (keeps last 2) and trims logs older than 7 days.' : 'Opens Windows Disk Cleanup utility.'
+  },
+  bloat_bing: { title: 'Confirm Removal', message: IS_LINUX ? 'Remove all orphan packages (pacman -Rns)?' : 'Remove Bing News & Weather?', detail: IS_LINUX ? 'Removes packages no longer required as dependencies.' : 'Uninstalls Bing News & Weather for current user.' },
+  bloat_clipchamp: { title: 'Confirm Removal', message: IS_LINUX ? 'Clear uninstalled pacman package cache?' : 'Remove Clipchamp?', detail: IS_LINUX ? 'Runs paccache -ruk0 / pacman -Sc.' : 'Uninstalls Microsoft Clipchamp for current user.' },
+  bloat_solitaire: { title: 'Confirm Removal', message: IS_LINUX ? 'Trim systemd journal to 100 MB?' : 'Remove Microsoft Solitaire?', detail: IS_LINUX ? 'Runs journalctl --vacuum-size=100M.' : 'Uninstalls Microsoft Solitaire Collection.' },
+  bloat_teams: { title: 'Confirm Removal', message: IS_LINUX ? 'Clear user thumbnail cache?' : 'Remove Microsoft Teams?', detail: IS_LINUX ? 'Deletes files in ~/.cache/thumbnails.' : 'Uninstalls Microsoft Teams.' },
+  bloat_feedback: { title: 'Confirm Removal', message: IS_LINUX ? 'Delete all systemd coredumps?' : 'Remove Feedback Hub & Tips?', detail: IS_LINUX ? 'Deletes files in /var/lib/systemd/coredump.' : 'Uninstalls Feedback Hub & Get Started.' },
+  bloat_cortana: { title: 'Confirm Removal', message: IS_LINUX ? 'Uninstall unused Flatpak runtimes?' : 'Remove Cortana & Copilot?', detail: IS_LINUX ? 'Runs flatpak uninstall --unused -y.' : 'Uninstalls Cortana & Copilot.' }
+};
+
+handleSecureIpc('run-action', async (_, actionId) => {
+  if (typeof actionId !== 'string' || !Object.prototype.hasOwnProperty.call(ACTIONS, actionId)) {
+    return { ok: false, error: 'Unknown action.' };
+  }
   const action = ACTIONS[actionId];
-  if (!action) return { ok: false, error: 'Unknown action.' };
+  if (Object.prototype.hasOwnProperty.call(DESTRUCTIVE_ACTION_CONFIRMATIONS, actionId)) {
+    const info = DESTRUCTIVE_ACTION_CONFIRMATIONS[actionId];
+    const ok = await confirmDangerousAction(info.title, info.message, info.detail, 'Proceed');
+    if (!ok) return { ok: false, canceled: true };
+  }
+  if (action.managedDownload) {
+    return runManagedDownloadAction(action.managedDownload, actionId);
+  }
   return enqueueShellTask(action.command, actionId, actionId, action.autoAnswer);
 });
-ipcMain.handle('cancel-action', () => cancelActiveAction());
-ipcMain.handle('queue-get', () => ({ running: Boolean(activeChild), items: taskQueue.map((j) => ({ id: j.id, label: j.label, actionId: j.actionId })) }));
-ipcMain.handle('queue-clear', () => { taskQueue = []; emitQueueState(); return { ok: true }; });
-ipcMain.handle('queue-remove', (_, jobId) => { taskQueue = taskQueue.filter((j) => j.id !== jobId); emitQueueState(); return { ok: true }; });
+handleSecureIpc('cancel-action', () => cancelActiveAction());
+handleSecureIpc('queue-get', () => ({ running: Boolean(activeChild), items: taskQueue.map((j) => ({ id: j.id, label: j.label, actionId: j.actionId })) }));
+handleSecureIpc('queue-clear', () => { taskQueue = []; emitQueueState(); return { ok: true }; });
+handleSecureIpc('queue-remove', (_, jobId) => { taskQueue = taskQueue.filter((j) => j.id !== jobId); emitQueueState(); return { ok: true }; });
 
 // Reversible Tweaks
-ipcMain.handle('tweak-list-backups', () => loadJsonFile('tweak-backups.json', {}));
-ipcMain.handle('tweak-apply', (_, tweakId) => applyReversibleTweak(tweakId));
-ipcMain.handle('tweak-restore', (_, tweakId) => restoreReversibleTweak(tweakId));
+handleSecureIpc('tweak-list-backups', () => loadJsonFile('tweak-backups.json', {}));
+handleSecureIpc('tweak-apply', (_, tweakId) => applyReversibleTweak(tweakId));
+handleSecureIpc('tweak-restore', (_, tweakId) => restoreReversibleTweak(tweakId));
 
 // Packages
-ipcMain.handle('winget-app', (_, { mode, id }) => {
+handleSecureIpc('winget-app', async (_, { mode, id }) => {
   if (IS_LINUX) {
     const pkg = resolveLinuxPkg(id);
     if (!pkg) return { ok: false, error: 'Invalid Arch/CachyOS package name.' };
     if (mode === 'uninstall') {
       return enqueueShellTask(`pkexec pacman -Rns --noconfirm ${shQuote(pkg)}`, `pkg_uninstall_${pkg}`, `uninstall: ${pkg}`);
     }
-    return enqueueShellTask(buildArchInstallCmd([pkg]), `pkg_install_${pkg}`, `install: ${pkg}`);
+    return confirmAndEnqueueArchInstall([pkg], `pkg_install_${pkg}`, `install: ${pkg}`, 'Package Library');
   }
   if (!isValidWingetId(id)) return { ok: false, error: 'Invalid package ID.' };
   const cmd = mode === 'uninstall'
@@ -2018,11 +2633,11 @@ ipcMain.handle('winget-app', (_, { mode, id }) => {
   return enqueueShellTask(cmd, `winget_${mode}_${id}`, `${mode}: ${id}`);
 });
 
-ipcMain.handle('winget-batch', (_, ids) => {
+handleSecureIpc('winget-batch', async (_, ids) => {
   if (IS_LINUX) {
     const pkgs = (Array.isArray(ids) ? ids : []).map(resolveLinuxPkg).filter(Boolean);
     if (!pkgs.length) return { ok: false, error: 'No valid packages selected.' };
-    return enqueueShellTask(buildArchInstallCmd(pkgs), `pkg_batch_${pkgs.length}`, `Batch install (${pkgs.length} packages)`);
+    return confirmAndEnqueueArchInstall(pkgs, `pkg_batch_${pkgs.length}`, `Batch install (${pkgs.length} packages)`, 'Batch Install');
   }
   const valid = (Array.isArray(ids) ? ids : []).filter(isValidWingetId);
   if (!valid.length) return { ok: false, error: 'No valid apps selected.' };
@@ -2030,14 +2645,14 @@ ipcMain.handle('winget-batch', (_, ids) => {
   return enqueueShellTask(cmd, `winget_batch_${valid.length}`, `Batch install (${valid.length} apps)`);
 });
 
-ipcMain.handle('winget-search', (_, query) => searchPackagesCatalog(query));
-ipcMain.handle('winget-upgrades-list', () => listPackageUpgrades());
+handleSecureIpc('winget-search', (_, query) => searchPackagesCatalog(query));
+handleSecureIpc('winget-upgrades-list', () => listPackageUpgrades());
 
-ipcMain.handle('winget-upgrade-batch', (_, ids) => {
+handleSecureIpc('winget-upgrade-batch', async (_, ids) => {
   if (IS_LINUX) {
     const pkgs = (Array.isArray(ids) ? ids : []).map(resolveLinuxPkg).filter(Boolean);
     if (!pkgs.length) return { ok: false, error: 'No packages selected.' };
-    return enqueueShellTask(buildArchInstallCmd(pkgs), `pkg_upgrade_${pkgs.length}`, `Upgrade (${pkgs.length} packages)`);
+    return confirmAndEnqueueArchInstall(pkgs, `pkg_upgrade_${pkgs.length}`, `Upgrade (${pkgs.length} packages)`, 'Upgrade Selected');
   }
   const valid = (Array.isArray(ids) ? ids : []).filter(isValidWingetId);
   if (!valid.length) return { ok: false, error: 'No packages selected.' };
@@ -2045,8 +2660,8 @@ ipcMain.handle('winget-upgrade-batch', (_, ids) => {
   return enqueueShellTask(cmd, `winget_upgrade_${valid.length}`, `Upgrade (${valid.length} apps)`);
 });
 
-ipcMain.handle('winget-ignored-get', () => loadJsonFile('ignored-updates.json', []));
-ipcMain.handle('winget-ignored-toggle', (_, id) => {
+handleSecureIpc('winget-ignored-get', () => loadJsonFile('ignored-updates.json', []));
+handleSecureIpc('winget-ignored-toggle', (_, id) => {
   if (!isValidWingetId(id) && !isValidArchPkgName(id)) return { ok: false };
   const list = new Set(loadJsonFile('ignored-updates.json', []));
   if (list.has(id)) list.delete(id);
@@ -2056,7 +2671,7 @@ ipcMain.handle('winget-ignored-toggle', (_, id) => {
   return { ok: true, ignored: arr };
 });
 
-ipcMain.handle('winget-export', async () => {
+handleSecureIpc('winget-export', async () => {
   const res = await dialog.showSaveDialog(mainWindow, {
     title: IS_LINUX ? 'Export CachyOS/Arch Package List' : 'Export Winget Package List',
     defaultPath: IS_LINUX ? 'velt-cachyos-packages.json' : 'velt-packages.json',
@@ -2074,7 +2689,7 @@ ipcMain.handle('winget-export', async () => {
   return enqueueShellTask(`winget export -o '${safePath}' --accept-source-agreements`, 'winget_export', 'Export packages JSON');
 });
 
-ipcMain.handle('winget-import', async () => {
+handleSecureIpc('winget-import', async () => {
   const res = await dialog.showOpenDialog(mainWindow, {
     title: IS_LINUX ? 'Import CachyOS/Arch Package List' : 'Import Winget Package List',
     properties: ['openFile'],
@@ -2093,7 +2708,7 @@ ipcMain.handle('winget-import', async () => {
         }));
       }
       if (!pkgs.length) return { ok: false, error: 'No valid packages found in JSON.' };
-      return enqueueShellTask(buildArchInstallCmd(pkgs), 'pkg_import', `Import ${pkgs.length} packages`);
+      return confirmAndEnqueueArchInstall(pkgs, 'pkg_import', `Import ${pkgs.length} packages`, 'Imported JSON Package List');
     } catch (err) {
       return { ok: false, error: err.message || 'Invalid JSON file.' };
     }
@@ -2102,21 +2717,22 @@ ipcMain.handle('winget-import', async () => {
   return enqueueShellTask(`winget import -i '${safePath}' --accept-package-agreements --accept-source-agreements`, 'winget_import', 'Import packages JSON');
 });
 
-ipcMain.handle('winget-configure-apply', (_, profileId) => {
+handleSecureIpc('winget-configure-apply', async (_, profileId) => {
   if (IS_LINUX) {
+    if (typeof profileId !== 'string' || !Object.prototype.hasOwnProperty.call(LINUX_PROFILES, profileId)) {
+      return { ok: false, error: 'Unknown profile.' };
+    }
     const prof = LINUX_PROFILES[profileId];
-    if (!prof) return { ok: false, error: 'Unknown profile.' };
-    const cmd = `${buildArchInstallCmd(prof.pkgs)}\n${prof.postCmd}`;
-    return enqueueShellTask(cmd, `configure_${profileId}`, `Apply CachyOS profile: ${profileId}`);
+    return confirmAndEnqueueArchInstall(prof.pkgs, `configure_${profileId}`, `Apply CachyOS profile: ${profileId}`, `Machine Profile (${profileId})`, prof.postCmd);
   }
+  if (typeof profileId !== 'string' || !Object.prototype.hasOwnProperty.call(WINGET_CONFIGURE_PROFILES, profileId)) return { ok: false, error: 'Unknown profile.' };
   const yamlContent = WINGET_CONFIGURE_PROFILES[profileId];
-  if (!yamlContent) return { ok: false, error: 'Unknown profile.' };
   const filePath = path.join(os.tmpdir(), `velt-profile-${profileId}.dsc.yaml`);
   fs.writeFileSync(filePath, yamlContent, 'utf8');
   return enqueueShellTask(`winget configure -f '${filePath.replace(/'/g, "''")}' --accept-configuration-agreements`, `configure_${profileId}`, `Apply profile: ${profileId}`);
 });
 
-ipcMain.handle('winget-configure-export', async (_, profileId) => {
+handleSecureIpc('winget-configure-export', async (_, profileId) => {
   if (IS_LINUX) {
     const prof = LINUX_PROFILES[profileId];
     if (!prof) return { ok: false, error: 'Unknown profile.' };
@@ -2126,13 +2742,14 @@ ipcMain.handle('winget-configure-export', async (_, profileId) => {
       filters: [{ name: 'Shell Script', extensions: ['sh'] }]
     });
     if (res.canceled || !res.filePath) return { ok: false, canceled: true };
-    const sh = `#!/usr/bin/env bash\nset -e\n# Velt CachyOS Profile: ${profileId}\n${buildArchInstallCmd(prof.pkgs)}\n${prof.postCmd}\n`;
+    const { repoPkgs, aurPkgs } = await classifyArchPackages(prof.pkgs);
+    const sh = `#!/usr/bin/env bash\nset -e\n# Velt CachyOS Profile: ${sanitizeSingleLine(profileId, 40)}\n# Review any AUR packages before running.\n${buildArchInstallCmd(repoPkgs, aurPkgs)}\n${prof.postCmd}\n`;
     fs.writeFileSync(res.filePath, sh, 'utf8');
     try { fs.chmodSync(res.filePath, 0o755); } catch {}
     return { ok: true, path: res.filePath };
   }
+  if (typeof profileId !== 'string' || !Object.prototype.hasOwnProperty.call(WINGET_CONFIGURE_PROFILES, profileId)) return { ok: false, error: 'Unknown profile.' };
   const yamlContent = WINGET_CONFIGURE_PROFILES[profileId];
-  if (!yamlContent) return { ok: false, error: 'Unknown profile.' };
   const res = await dialog.showSaveDialog(mainWindow, {
     title: 'Export Winget Configure YAML',
     defaultPath: `velt-${profileId}.dsc.yaml`,
@@ -2144,8 +2761,8 @@ ipcMain.handle('winget-configure-export', async (_, profileId) => {
 });
 
 // Alternative Package Sources (Windows: Scoop/Choco | CachyOS/Linux: Flatpak/AUR)
-ipcMain.handle('alt-pkg-check', () => checkAltPkgManagers());
-ipcMain.handle('alt-pkg-install-mgr', (_, mgr) => {
+handleSecureIpc('alt-pkg-check', () => checkAltPkgManagers());
+handleSecureIpc('alt-pkg-install-mgr', async (_, mgr) => {
   if (IS_LINUX) {
     if (mgr === 'scoop') {
       return enqueueShellTask(
@@ -2155,24 +2772,39 @@ ipcMain.handle('alt-pkg-install-mgr', (_, mgr) => {
       );
     }
     if (mgr === 'choco') {
+      const repoCheck = await runShellQuick('pacman -Si paru >/dev/null 2>&1 && echo YES || echo NO', 6000);
+      if (repoCheck.stdout.trim() === 'YES') {
+        return enqueueShellTask('pkexec pacman -S --needed --noconfirm paru', 'install_paru', 'Install paru (official repo)');
+      }
+      const confirm = await dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'Confirm AUR Build (paru-bin)',
+        message: 'Build and install paru-bin from the Arch User Repository (AUR)?',
+        detail: 'paru is not in your enabled pacman repos. Velt will clone https://aur.archlinux.org/paru-bin.git into a private temp directory and execute makepkg -si with your user privileges (unverified PKGBUILD).',
+        buttons: ['Cancel', 'Approve AUR Build'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true
+      });
+      if (confirm.response !== 1) return { ok: false, canceled: true };
       return enqueueShellTask(
-        'if pacman -Si paru >/dev/null 2>&1; then pkexec pacman -S --needed --noconfirm paru; else pkexec pacman -S --needed --noconfirm base-devel git && rm -rf /tmp/paru-build && git clone https://aur.archlinux.org/paru-bin.git /tmp/paru-build && (cd /tmp/paru-build && makepkg -si --noconfirm); fi',
+        'pkexec pacman -S --needed --noconfirm base-devel git && tmpd=$(mktemp -d) && trap "rm -rf \"$tmpd\"" EXIT && git clone https://aur.archlinux.org/paru-bin.git "$tmpd/paru-bin" && (cd "$tmpd/paru-bin" && makepkg -si --noconfirm)',
         'install_paru',
-        'Install paru (AUR helper)'
+        'Install paru (AUR build)'
       );
     }
     return { ok: false, error: 'Unsupported package manager.' };
   }
   if (mgr === 'scoop') {
-    return enqueueShellTask('Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force; Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression', 'install_scoop', 'Install Scoop');
+    return runManagedDownloadAction('scoop_win', 'install_scoop');
   }
   if (mgr === 'choco') {
-    return enqueueShellTask('Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString("https://community.chocolatey.org/install.ps1"))', 'install_choco', 'Install Chocolatey');
+    return runManagedDownloadAction('choco_win', 'install_choco');
   }
   return { ok: false, error: 'Unsupported package manager.' };
 });
 
-ipcMain.handle('alt-pkg-run', (_, { mgr, mode, pkgName }) => {
+handleSecureIpc('alt-pkg-run', async (_, { mgr, mode, pkgName }) => {
   const clean = String(pkgName || '').trim();
   if (!/^[A-Za-z0-9._/@+-]{1,100}$/.test(clean) || clean.startsWith('-')) return { ok: false, error: 'Invalid package name.' };
 
@@ -2185,11 +2817,11 @@ ipcMain.handle('alt-pkg-run', (_, { mgr, mode, pkgName }) => {
       return enqueueShellTask(cmd, `flatpak_${mode}_${clean}`, `flatpak ${mode} ${clean}`);
     }
     if (mgr === 'choco') {
-      // AUR (paru / yay)
-      const cmd = mode === 'uninstall'
-        ? `pkexec pacman -Rns --noconfirm ${shQuote(clean)}`
-        : `if command -v paru >/dev/null 2>&1; then paru -S --needed --noconfirm --sudo pkexec ${shQuote(clean)}; elif command -v yay >/dev/null 2>&1; then yay -S --needed --noconfirm --sudo pkexec ${shQuote(clean)}; else echo "Install paru first." >&2; exit 1; fi`;
-      return enqueueShellTask(cmd, `aur_${mode}_${clean}`, `AUR ${mode} ${clean}`);
+      // AUR (paru / yay) — require explicit confirmation on install (K3)
+      if (mode === 'uninstall') {
+        return enqueueShellTask(`pkexec pacman -Rns --noconfirm ${shQuote(clean)}`, `aur_uninstall_${clean}`, `AUR uninstall ${clean}`);
+      }
+      return confirmAndEnqueueArchInstall([clean], `aur_install_${clean}`, `AUR install ${clean}`, 'Manual AUR Source');
     }
     return { ok: false, error: 'Unsupported package manager.' };
   }
@@ -2206,98 +2838,162 @@ ipcMain.handle('alt-pkg-run', (_, { mgr, mode, pkgName }) => {
 });
 
 // Games
-ipcMain.handle('games-scan', () => scanAllGames());
-ipcMain.handle('games-pick-exe', async () => {
+handleSecureIpc('games-scan', () => scanAllGames());
+handleSecureIpc('games-pick-exe', async () => {
   const res = await dialog.showOpenDialog(mainWindow, {
     title: 'Select Game Executable',
     properties: ['openFile'],
     filters: IS_LINUX
-      ? [{ name: 'All Files', extensions: ['*'] }, { name: 'Linux Executables & Scripts', extensions: ['sh', 'AppImage', 'x86_64'] }]
-      : [{ name: 'Executables', extensions: ['exe', 'lnk', 'bat'] }, { name: 'All Files', extensions: ['*'] }]
+      ? [{ name: 'Linux Executables', extensions: ['AppImage', 'x86_64', 'sh'] }, { name: 'All Files', extensions: ['*'] }]
+      : [{ name: 'Executables (.exe, .lnk)', extensions: ['exe', 'lnk'] }]
   });
   if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, canceled: true };
   const exePath = res.filePaths[0];
   return { ok: true, exePath, suggestedName: path.basename(exePath, path.extname(exePath)) };
 });
-ipcMain.handle('games-pick-folder', async () => {
+handleSecureIpc('games-pick-folder', async () => {
   const res = await dialog.showOpenDialog(mainWindow, { title: 'Select Mod Folder', properties: ['openDirectory'] });
   if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, canceled: true };
   return { ok: true, folderPath: res.filePaths[0] };
 });
-ipcMain.handle('games-add-custom', (_, payload) => {
-  const name = String((payload && payload.name) || '').trim();
-  const exePath = String((payload && payload.exePath) || '').trim();
-  const args = String((payload && payload.args) || '').trim();
-  if (!name || !exePath) return { ok: false, error: 'Name and executable path are required.' };
+handleSecureIpc('games-add-custom', (_, payload) => {
+  const vRes = validateCustomGamePayload(payload, process.platform, fs, path);
+  if (!vRes.ok) return { ok: false, error: vRes.error };
   const list = loadCustomGames();
-  const entry = { id: `custom_${Date.now()}`, name, exePath, args, installDir: path.dirname(exePath), addedAt: new Date().toISOString() };
+  const entry = {
+    id: `custom_${Date.now()}`,
+    ...vRes.game,
+    addedAt: new Date().toISOString()
+  };
   list.push(entry);
   saveCustomGames(list);
   return { ok: true, game: entry };
 });
-ipcMain.handle('games-update-custom', (_, payload) => {
-  const id = String((payload && payload.id) || '');
-  const name = String((payload && payload.name) || '').trim();
-  const exePath = String((payload && payload.exePath) || '').trim();
-  const args = String((payload && payload.args) || '').trim();
-  if (!id || !name || !exePath) return { ok: false, error: 'Missing required fields.' };
+handleSecureIpc('games-update-custom', (_, payload) => {
+  const id = String((payload && payload.id) || '').trim();
+  if (!id) return { ok: false, error: 'Missing game ID.' };
+  const vRes = validateCustomGamePayload(payload, process.platform, fs, path);
+  if (!vRes.ok) return { ok: false, error: vRes.error };
   const list = loadCustomGames();
   const idx = list.findIndex((g) => g.id === id);
   if (idx === -1) return { ok: false, error: 'Game not found.' };
-  list[idx] = { ...list[idx], name, exePath, args, installDir: path.dirname(exePath) };
+  list[idx] = { ...list[idx], ...vRes.game };
   saveCustomGames(list);
   return { ok: true, game: list[idx] };
 });
-ipcMain.handle('games-remove-custom', (_, id) => {
+handleSecureIpc('games-remove-custom', (_, id) => {
   saveCustomGames(loadCustomGames().filter((g) => g.id !== id));
   if (typeof id === 'string') cachedGamesMap.delete(id);
   refreshTrayMenu();
   return { ok: true };
 });
-ipcMain.handle('games-update-meta', (_, { id, meta }) => {
-  if (typeof id !== 'string' || !id.trim()) return { ok: false };
+handleSecureIpc('games-update-meta', (_, { id, meta }) => {
+  if (typeof id !== 'string' || !id.trim()) return { ok: false, error: 'Invalid game ID.' };
+  const vRes = sanitizeGameMetaPatch(meta);
+  if (!vRes.ok) return { ok: false, error: vRes.error };
+  if (vRes.rejectedKeys.length > 0) {
+    appendLogFile('warn', `Blocked disallowed games-update-meta fields: ${vRes.rejectedKeys.join(', ')}`);
+  }
   const map = loadGamesMeta();
-  map[id] = { ...(map[id] || {}), ...(meta && typeof meta === 'object' ? meta : {}) };
+  map[id] = { ...(map[id] || {}), ...vRes.patch };
   saveGamesMeta(map);
   if (cachedGamesMap.has(id)) {
-    cachedGamesMap.set(id, { ...cachedGamesMap.get(id), ...map[id] });
+    cachedGamesMap.set(id, { ...cachedGamesMap.get(id), ...vRes.patch });
   }
   refreshTrayMenu();
   return { ok: true, meta: map[id] };
 });
-ipcMain.handle('games-launch', (_, gameId) => launchGameById(gameId));
-ipcMain.handle('games-open-folder', (_, gameId) => {
+handleSecureIpc('games-set-mod-folder', async (_, gameId) => {
+  if (typeof gameId !== 'string' || !gameId.trim()) return { ok: false, error: 'Invalid game ID.' };
+  const res = await dialog.showOpenDialog(mainWindow, { title: 'Select Mod Folder', properties: ['openDirectory'] });
+  if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, canceled: true };
+  const folderPath = res.filePaths[0];
+  try {
+    if (!fs.statSync(folderPath).isDirectory()) return { ok: false, error: 'Selected path is not a directory.' };
+  } catch {
+    return { ok: false, error: 'Selected folder does not exist.' };
+  }
+  const map = loadGamesMeta();
+  map[gameId] = { ...(map[gameId] || {}), modDir: folderPath };
+  saveGamesMeta(map);
+  if (cachedGamesMap.has(gameId)) {
+    cachedGamesMap.set(gameId, { ...cachedGamesMap.get(gameId), modDir: folderPath });
+  }
+  return { ok: true, folderPath };
+});
+handleSecureIpc('games-clear-mod-folder', (_, gameId) => {
+  if (typeof gameId !== 'string' || !gameId.trim()) return { ok: false, error: 'Invalid game ID.' };
+  const map = loadGamesMeta();
+  if (map[gameId]) {
+    map[gameId].modDir = '';
+    saveGamesMeta(map);
+  }
+  if (cachedGamesMap.has(gameId)) {
+    cachedGamesMap.set(gameId, { ...cachedGamesMap.get(gameId), modDir: '' });
+  }
+  return { ok: true };
+});
+handleSecureIpc('games-launch', (_, gameId) => launchGameById(gameId));
+handleSecureIpc('games-open-folder', (_, gameId) => {
   const game = resolveKnownGameById(gameId);
   if (!game || !game.installDir) return { ok: false, error: 'Unknown game ID or install folder unavailable.' };
-  if (fs.existsSync(game.installDir)) { shell.openPath(game.installDir); return { ok: true }; }
-  return { ok: false, error: 'Folder not found.' };
+  return openDirectorySafely(game.installDir);
 });
-ipcMain.handle('games-open-mod-folder', (_, gameId) => {
+handleSecureIpc('games-open-mod-folder', (_, gameId) => {
   const game = resolveKnownGameById(gameId);
   if (!game || !game.modDir) return { ok: false, error: 'No mod folder assigned for this game.' };
-  if (fs.existsSync(game.modDir)) { shell.openPath(game.modDir); return { ok: true }; }
-  return { ok: false, error: 'Mod folder not found.' };
+  return openDirectorySafely(game.modDir);
 });
 
 // System, Disk, Scheduled Cleanup
-ipcMain.handle('temp-scan', async () => {
+handleSecureIpc('temp-scan', async () => {
   const dirs = getTempDirs();
   let bytes = 0; let files = 0;
   for (const d of dirs) { const r = await scanDirStats(d, 0); bytes += r.bytes; files += r.files; }
   return { ok: true, bytes, files, dirs };
 });
-ipcMain.handle('temp-clean', () => cleanFolderList(getTempDirs(), IS_LINUX ? 'User Cache' : 'Temp'));
-ipcMain.handle('open-temp-folder', () => {
-  shell.openPath(IS_LINUX ? path.join(os.homedir(), '.cache') : os.tmpdir());
-  return { ok: true };
+function openDirectorySafely(dirPath) {
+  try {
+    if (typeof dirPath !== 'string' || !dirPath.trim()) return { ok: false, error: 'Invalid folder path.' };
+    const st = fs.statSync(dirPath);
+    if (!st.isDirectory()) return { ok: false, error: 'Blocked: target path is not a directory.' };
+    shell.openPath(dirPath);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Folder not found.' };
+  }
+}
+
+handleSecureIpc('temp-clean', async () => {
+  const dirs = getTempDirs();
+  let bytes = 0; let files = 0;
+  for (const d of dirs) { const r = await scanDirStats(d, 0); bytes += r.bytes; files += r.files; }
+  const ok = await confirmDangerousAction(
+    IS_LINUX ? 'Confirm User Cache Cleanup' : 'Confirm Temp Folder Cleanup',
+    `Delete ${files} file(s) (${formatSizeLabel(bytes)})?`,
+    `Directories:\n${dirs.map((d) => `  - ${d}`).join('\n')}\n\nSymlinks and junctions are skipped automatically.`,
+    'Clean Now'
+  );
+  if (!ok) return { ok: false, canceled: true };
+  return cleanFolderList(dirs, IS_LINUX ? 'User Cache' : 'Temp');
 });
-ipcMain.handle('prefetch-scan', async () => {
+handleSecureIpc('open-temp-folder', () => openDirectorySafely(IS_LINUX ? path.join(os.homedir(), '.cache') : os.tmpdir()));
+handleSecureIpc('prefetch-scan', async () => {
   const dir = getSecondaryCacheDir();
   if (!fs.existsSync(dir)) return { ok: true, bytes: 0, files: 0, accessDenied: false, dir };
   const r = await scanDirStats(dir, 0);
   return { ok: true, bytes: r.bytes, files: r.files, accessDenied: r.accessDenied, dir };
 });
-ipcMain.handle('prefetch-clean', () => {
+handleSecureIpc('prefetch-clean', async () => {
+  const dir = getSecondaryCacheDir();
+  const r = fs.existsSync(dir) ? await scanDirStats(dir, 0) : { bytes: 0, files: 0 };
+  const ok = await confirmDangerousAction(
+    IS_LINUX ? 'Confirm Pacman Cache Cleanup' : 'Confirm Prefetch Cleanup',
+    IS_LINUX ? `Clean Pacman cache (${formatSizeLabel(r.bytes)})?` : `Delete ${r.files} Prefetch file(s) (${formatSizeLabel(r.bytes)})?`,
+    `Directory: ${dir}\n${IS_LINUX ? 'Keeps the 2 most recent package versions via paccache -rk2.' : 'Symlinks and junctions are skipped automatically.'}`,
+    'Clean Now'
+  );
+  if (!ok) return { ok: false, canceled: true };
   if (IS_LINUX) {
     return enqueueShellTask(
       'pkexec bash -c "if command -v paccache >/dev/null 2>&1; then paccache -rk2; else pacman -Sc --noconfirm; fi" && echo "Pacman cache cleaned (kept last 2 versions)."',
@@ -2305,12 +3001,12 @@ ipcMain.handle('prefetch-clean', () => {
       'Clean Pacman Cache'
     );
   }
-  return cleanFolderList([getSecondaryCacheDir()], 'Prefetch');
+  return cleanFolderList([dir], 'Prefetch');
 });
-ipcMain.handle('open-prefetch-folder', () => { shell.openPath(getSecondaryCacheDir()); return { ok: true }; });
-ipcMain.handle('disk-analyze', () => analyzeDiskUsage());
+handleSecureIpc('open-prefetch-folder', () => openDirectorySafely(getSecondaryCacheDir()));
+handleSecureIpc('disk-analyze', () => analyzeDiskUsage());
 
-ipcMain.handle('sched-status', async () => {
+handleSecureIpc('sched-status', async () => {
   if (IS_LINUX) {
     const r = await runShellQuick('systemctl --user is-enabled velt-weekly-clean.timer', 4000);
     return { ok: true, enabled: r.ok && r.stdout.includes('enabled') };
@@ -2319,13 +3015,22 @@ ipcMain.handle('sched-status', async () => {
   return { ok: true, enabled: r.ok };
 });
 
-ipcMain.handle('sched-enable', () => {
+handleSecureIpc('sched-enable', async () => {
   if (IS_LINUX) {
+    const execCmd = '/usr/bin/find %h/.cache/thumbnails -mindepth 1 -maxdepth 2 -type f -mtime +7 ! -type l -delete';
+    const ok = await confirmDangerousAction(
+      'Confirm Weekly Cleanup Timer',
+      'Enable weekly systemd user timer (Sundays 12:00)?',
+      `Scope: Files older than 7 days inside ~/.cache/thumbnails (symlinks excluded).\n\nExact command:\n${execCmd}`,
+      'Enable Timer'
+    );
+    if (!ok) return { ok: false, canceled: true };
+
     const unitDir = path.join(os.homedir(), '.config', 'systemd', 'user');
     fs.mkdirSync(unitDir, { recursive: true });
     fs.writeFileSync(
       path.join(unitDir, 'velt-weekly-clean.service'),
-      '[Unit]\nDescription=Velt Weekly User Cache Cleanup\n\n[Service]\nType=oneshot\nExecStart=/bin/sh -c "rm -rf %h/.cache/thumbnails/*"\n',
+      `[Unit]\nDescription=Velt Weekly User Thumbnail Cache Cleanup (safe, >7d, no symlinks)\n\n[Service]\nType=oneshot\nExecStart=${execCmd}\n`,
       'utf8'
     );
     fs.writeFileSync(
@@ -2339,14 +3044,46 @@ ipcMain.handle('sched-enable', () => {
       'Enable weekly cleanup timer'
     );
   }
-  return enqueueShellTask(
-    'schtasks /Create /F /SC WEEKLY /D SUN /ST 12:00 /TN "VeltWeeklyTempClean" /TR "powershell.exe -NoProfile -WindowStyle Hidden -Command Remove-Item -Path $env:TEMP\\* -Recurse -Force -ErrorAction SilentlyContinue"',
+
+  const scriptPath = path.join(app.getPath('userData'), 'weekly-temp-clean.ps1');
+  const psAbs = getWindowsPowerShellExe();
+  const safeScript = [
+    '$root = [System.IO.Path]::GetFullPath($env:TEMP).TrimEnd("\\") + "\\"',
+    '$cutoff = (Get-Date).AddDays(-7)',
+    'Get-ChildItem -LiteralPath $root -Force -ErrorAction SilentlyContinue | ForEach-Object {',
+    '  if (($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { return }',
+    '  $full = [System.IO.Path]::GetFullPath($_.FullName)',
+    '  if (-not $full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) { return }',
+    '  if ($_.LastWriteTime -lt $cutoff) {',
+    '    if ($_.PSIsContainer) {',
+    '      $hasLink = Get-ChildItem -LiteralPath $full -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0 } | Select-Object -First 1',
+    '      if ($hasLink) { return }',
+    '    }',
+    '    Remove-Item -LiteralPath $full -Recurse -Force -ErrorAction SilentlyContinue',
+    '  }',
+    '}'
+  ].join('\r\n') + '\r\n';
+
+  const taskCmd = `"${psAbs}" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${scriptPath}"`;
+  const ok = await confirmDangerousAction(
+    'Confirm Weekly Temp Cleanup Task',
+    'Create / update Windows Scheduled Task "VeltWeeklyTempClean" (Sundays 12:00)?',
+    `Scope: Only files/folders older than 7 days strictly inside %TEMP%. Symlinks and junctions (ReparsePoints) are never followed or deleted.\n\nScript path:\n${scriptPath}\n\nScheduled command:\n${taskCmd}`,
+    'Enable Weekly Task'
+  );
+  if (!ok) return { ok: false, canceled: true };
+
+  fs.mkdirSync(path.dirname(scriptPath), { recursive: true });
+  fs.writeFileSync(scriptPath, safeScript, 'utf8');
+  return enqueueArgvTask(
+    path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'schtasks.exe'),
+    ['/Create', '/F', '/SC', 'WEEKLY', '/D', 'SUN', '/ST', '12:00', '/TN', 'VeltWeeklyTempClean', '/TR', taskCmd],
     'sched_enable',
     'Enable weekly Temp cleanup'
   );
 });
 
-ipcMain.handle('sched-disable', () => {
+handleSecureIpc('sched-disable', () => {
   if (IS_LINUX) {
     return enqueueShellTask(
       'systemctl --user disable --now velt-weekly-clean.timer 2>/dev/null || true; rm -f "$HOME/.config/systemd/user/velt-weekly-clean.timer" "$HOME/.config/systemd/user/velt-weekly-clean.service"; systemctl --user daemon-reload; echo "Systemd weekly cleanup timer disabled."',
@@ -2362,7 +3099,7 @@ ipcMain.handle('sched-disable', () => {
 });
 
 // Network & Hardware
-ipcMain.handle('net-dns-set', (_, preset) => {
+handleSecureIpc('net-dns-set', (_, preset) => {
   if (IS_LINUX) {
     const nmBase = 'CON=$(nmcli -t -f NAME,DEVICE con show --active | head -n 1 | cut -d: -f1); if [ -z "$CON" ]; then echo "No active NetworkManager connection found." >&2; exit 1; fi';
     const map = {
@@ -2370,7 +3107,7 @@ ipcMain.handle('net-dns-set', (_, preset) => {
       google: `${nmBase}; pkexec nmcli con mod "$CON" ipv4.ignore-auto-dns yes ipv4.dns "8.8.8.8 8.8.4.4" && pkexec nmcli con up "$CON" && echo "DNS set to Google (8.8.8.8 / 8.8.4.4) on $CON."`,
       auto: `${nmBase}; pkexec nmcli con mod "$CON" ipv4.ignore-auto-dns no ipv4.dns "" && pkexec nmcli con up "$CON" && echo "DNS reset to Automatic (DHCP) on $CON."`
     };
-    if (!map[preset]) return { ok: false, error: 'Invalid DNS preset.' };
+    if (typeof preset !== 'string' || !Object.prototype.hasOwnProperty.call(map, preset)) return { ok: false, error: 'Invalid DNS preset.' };
     return enqueueShellTask(map[preset], `dns_${preset}`, `Set DNS: ${preset}`);
   }
   const map = {
@@ -2378,46 +3115,52 @@ ipcMain.handle('net-dns-set', (_, preset) => {
     google: 'Get-NetAdapter | Where-Object Status -eq "Up" | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses ("8.8.8.8","8.8.4.4") }; Write-Output "DNS set to Google (8.8.8.8 / 8.8.4.4)."',
     auto: 'Get-NetAdapter | Where-Object Status -eq "Up" | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }; Write-Output "DNS reset to Automatic (DHCP)."'
   };
-  if (!map[preset]) return { ok: false, error: 'Invalid DNS preset.' };
+  if (typeof preset !== 'string' || !Object.prototype.hasOwnProperty.call(map, preset)) return { ok: false, error: 'Invalid DNS preset.' };
   return enqueueShellTask(map[preset], `dns_${preset}`, `Set DNS: ${preset}`);
 });
 
-ipcMain.handle('net-ip-info', () => enqueueShellTask(
+handleSecureIpc('net-ip-info', () => enqueueShellTask(
   IS_LINUX ? 'ip -br addr; echo "--- Routes ---"; ip route; echo "--- DNS ---"; resolvectl status 2>/dev/null | head -n 25 || cat /etc/resolv.conf' : 'ipconfig /all',
   'net_ip_info',
   'IP Info'
 ));
 
-ipcMain.handle('net-ping', (_, host) => {
+handleSecureIpc('net-ping', (_, host) => {
   const clean = String(host || '1.1.1.1').trim();
-  if (!/^[A-Za-z0-9.-]{1,120}$/.test(clean)) return { ok: false, error: 'Invalid host.' };
-  return enqueueShellTask(IS_LINUX ? `ping -c 4 ${clean}` : `ping -n 4 ${clean}`, 'net_ping', `Ping ${clean}`);
+  if (!isValidNetworkHost(clean)) return { ok: false, error: 'Invalid host (must not start with "-" or contain invalid characters).' };
+  if (IS_LINUX) {
+    return enqueueArgvTask('ping', ['-c', '4', '--', clean], 'net_ping', `Ping ${clean}`, 30000);
+  }
+  const pingExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'PING.EXE');
+  return enqueueArgvTask(pingExe, ['-n', '4', clean], 'net_ping', `Ping ${clean}`, 30000);
 });
 
-ipcMain.handle('net-tracert', (_, host) => {
+handleSecureIpc('net-tracert', async (_, host) => {
   const clean = String(host || '1.1.1.1').trim();
-  if (!/^[A-Za-z0-9.-]{1,120}$/.test(clean)) return { ok: false, error: 'Invalid host.' };
-  const cmd = IS_LINUX
-    ? `if command -v traceroute >/dev/null 2>&1; then traceroute -n -m 15 ${clean}; else tracepath -n ${clean}; fi`
-    : `tracert -d -h 15 ${clean}`;
-  return enqueueShellTask(cmd, 'net_tracert', `Tracert ${clean}`);
+  if (!isValidNetworkHost(clean)) return { ok: false, error: 'Invalid host (must not start with "-" or contain invalid characters).' };
+  if (IS_LINUX) {
+    const hasTr = await runShellQuick('command -v traceroute >/dev/null 2>&1 && echo YES || echo NO', 3000);
+    if (hasTr.stdout.trim() === 'YES') {
+      return enqueueArgvTask('traceroute', ['-n', '-m', '15', '--', clean], 'net_tracert', `Tracert ${clean}`, 60000);
+    }
+    return enqueueArgvTask('tracepath', ['-n', clean], 'net_tracert', `Tracert ${clean}`, 60000);
+  }
+  const tracertExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'TRACERT.EXE');
+  return enqueueArgvTask(tracertExe, ['-d', '-h', '15', clean], 'net_tracert', `Tracert ${clean}`, 90000);
 });
 
-ipcMain.handle('net-restart-adapter', () => enqueueShellTask(
+handleSecureIpc('net-restart-adapter', () => enqueueShellTask(
   IS_LINUX
     ? 'pkexec systemctl restart NetworkManager && echo "NetworkManager restarted."'
     : 'Get-NetAdapter | Where-Object Status -eq "Up" | Restart-NetAdapter; Write-Output "Active network adapter restarted."',
   'net_restart',
   'Restart Network Adapter'
 ));
-ipcMain.handle('hw-info', () => getHardwareInfo());
+handleSecureIpc('hw-info', () => getHardwareInfo());
 
 // Logs & Diagnostics
-ipcMain.handle('open-log-folder', () => {
-  shell.openPath(app.getPath('userData'));
-  return { ok: true };
-});
-ipcMain.handle('get-diagnostics', async () => {
+handleSecureIpc('open-log-folder', () => openDirectorySafely(app.getPath('userData')));
+handleSecureIpc('get-diagnostics', async () => {
   let tail = '';
   try {
     const p = getLogFilePath();
@@ -2457,6 +3200,13 @@ function isAdminLogin(login) {
 let currentAuth = { token: '', user: null };
 let activeAuthFlow = null;
 
+function deleteAuthSessionFile() {
+  try {
+    const p = path.join(app.getPath('userData'), 'auth-session.json');
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+  } catch {}
+}
+
 function encodeTokenForDisk(token) {
   if (!token) return null;
   try {
@@ -2464,19 +3214,23 @@ function encodeTokenForDisk(token) {
       return { enc: true, data: safeStorage.encryptString(token).toString('base64') };
     }
   } catch {}
-  return { enc: false, data: Buffer.from(token, 'utf8').toString('base64') };
+  // Fail-closed (K6): NEVER store plaintext or bare base64 tokens on disk
+  return null;
 }
 
 function decodeTokenFromDisk(blob) {
-  if (!blob || !blob.data) return '';
+  if (!blob || blob.enc !== true || typeof blob.data !== 'string' || !blob.data) {
+    return null;
+  }
   try {
-    const buf = Buffer.from(blob.data, 'base64');
-    if (blob.enc && safeStorage && safeStorage.isEncryptionAvailable()) {
-      return safeStorage.decryptString(buf);
+    if (!safeStorage || !safeStorage.isEncryptionAvailable()) {
+      return null;
     }
-    return buf.toString('utf8');
+    const buf = Buffer.from(blob.data, 'base64');
+    const plain = safeStorage.decryptString(buf);
+    return plain || null;
   } catch {
-    return '';
+    return null;
   }
 }
 
@@ -2484,11 +3238,14 @@ function loadAuthSessionFromDisk() {
   const saved = loadJsonFile('auth-session.json', null);
   if (!saved || !saved.tokenBlob || !saved.user || !saved.user.login) {
     currentAuth = { token: '', user: null };
+    if (saved) deleteAuthSessionFile();
     return currentAuth;
   }
   const token = decodeTokenFromDisk(saved.tokenBlob);
   if (!token) {
     currentAuth = { token: '', user: null };
+    deleteAuthSessionFile();
+    appendLogFile('warn', 'Cleared unreadable or unencrypted auth-session.json; sign in again.');
     return currentAuth;
   }
   const login = String(saved.user.login).trim();
@@ -2505,12 +3262,22 @@ function loadAuthSessionFromDisk() {
 
 function saveAuthSessionToDisk(token, user) {
   currentAuth = { token, user };
+  const encryptedBlob = encodeTokenForDisk(token);
+  if (!encryptedBlob) {
+    deleteAuthSessionFile();
+    sendToUI('runner-output', {
+      stream: 'meta',
+      text: '[Security] OS keychain encryption (safeStorage) is unavailable. GitHub session is kept in memory only and will require signing in again after restart.'
+    });
+    sendToUI('auth-changed', { loggedIn: true, user, memoryOnly: true });
+    return;
+  }
   saveJsonFile('auth-session.json', {
-    tokenBlob: encodeTokenForDisk(token),
+    tokenBlob: encryptedBlob,
     user,
     savedAt: new Date().toISOString()
   });
-  sendToUI('auth-changed', { loggedIn: true, user });
+  sendToUI('auth-changed', { loggedIn: true, user, memoryOnly: false });
 }
 
 function cancelPendingBrowserOAuth(reason = 'canceled') {
@@ -2649,16 +3416,16 @@ function startSystemBrowserOAuth() {
   });
 }
 
-ipcMain.handle('auth-get', () => ({
+handleSecureIpc('auth-get', () => ({
   loggedIn: Boolean(currentAuth.token && currentAuth.user),
   user: currentAuth.user,
   adminLogin: getRepoAdminLogin(),
   pending: Boolean(activeAuthFlow)
 }));
 
-ipcMain.handle('auth-login', () => startSystemBrowserOAuth());
-ipcMain.handle('auth-cancel', () => { cancelPendingBrowserOAuth('canceled'); return { ok: true }; });
-ipcMain.handle('auth-logout', async () => {
+handleSecureIpc('auth-login', () => startSystemBrowserOAuth());
+handleSecureIpc('auth-cancel', () => { cancelPendingBrowserOAuth('canceled'); return { ok: true }; });
+handleSecureIpc('auth-logout', async () => {
   await clearAuthSession();
   sendToUI('runner-output', { stream: 'meta', text: 'Signed out of GitHub.' });
   return { ok: true };
@@ -2727,54 +3494,9 @@ const FALLBACK_OFFICIAL_TEMPLATES = [
 ];
 
 function normalizeTemplatePayload(tpl, fallbackId = null) {
-  const name = String((tpl && tpl.name) || '').trim().slice(0, 60);
-  const description = String((tpl && tpl.description) || '').trim().slice(0, 160);
-  const author = String((tpl && tpl.author) || '').trim().slice(0, 40);
-  const apps = Array.isArray(tpl && tpl.apps)
-    ? [...new Set(tpl.apps.filter((x) => isValidWingetId(x) || isValidArchPkgName(x)))].slice(0, 50)
-    : [];
-
-  const rawTw = (tpl && tpl.tweaks && typeof tpl.tweaks === 'object') ? tpl.tweaks : {};
-  const tweaks = {};
-  for (const k of VALID_TPL_TWEAKS) {
-    if (rawTw[k]) tweaks[k] = true;
-  }
-
-  const bloatware = Array.isArray(tpl && tpl.bloatware)
-    ? [...new Set(tpl.bloatware.filter((b) => VALID_TPL_BLOAT.has(b)))]
-    : [];
-
-  const systemActions = Array.isArray(tpl && tpl.systemActions)
-    ? [...new Set(tpl.systemActions.filter((s) => VALID_TPL_SYS.has(s)))]
-    : [];
-
-  const dns = VALID_TPL_DNS.has(tpl && tpl.dns) ? tpl.dns : '';
-
-  const commands = Array.isArray(tpl && tpl.commands)
-    ? tpl.commands
-        .map((c) => ({
-          shell: c && c.shell === 'cmd' ? 'cmd' : 'powershell',
-          cmd: String((c && c.cmd) || '').trim().slice(0, 400)
-        }))
-        .filter((c) => c.cmd.length > 0)
-        .slice(0, 20)
-    : [];
-
-  return {
-    id: (tpl && tpl.id) ? String(tpl.id) : (fallbackId || `tpl_${Date.now()}`),
-    name,
-    description,
-    author,
-    official: Boolean(tpl && tpl.official),
-    apps,
-    tweaks,
-    bloatware,
-    systemActions,
-    dns,
-    commands,
-    createdAt: (tpl && tpl.createdAt) || undefined,
-    updatedAt: (tpl && tpl.updatedAt) || new Date().toISOString()
-  };
+  const res = validateAndNormalizeTemplate(tpl, { fallbackId });
+  if (!res.ok) throw new Error(res.error);
+  return res.template;
 }
 
 function countTemplateEntries(t) {
@@ -2789,16 +3511,20 @@ function countTemplateEntries(t) {
 }
 
 function buildTemplateScript(tpl) {
-  const safeName = (tpl.name || 'Velt Template').replace(/"/g, '');
+  const safeNameRaw = sanitizeSingleLine(tpl.name || 'Velt Template', 60) || 'Velt Template';
+  const safeAuthorRaw = sanitizeSingleLine(tpl.author || 'user', 40) || 'user';
+  const hasCmds = Array.isArray(tpl.commands) && tpl.commands.length > 0;
   if (IS_LINUX) {
+    const safeNameBash = escapeBashDoubleQuoted(safeNameRaw);
     const lines = [
       '#!/usr/bin/env bash',
       '# ===========================================================',
-      `# Velt CachyOS / Arch Template: ${safeName}`,
-      `# Author: @${tpl.author || 'user'} | Generated via Velt v2.5.0`,
+      `# Velt CachyOS / Arch Template: ${safeNameRaw}`,
+      `# Author: @${safeAuthorRaw} | Generated via Velt v${app.getVersion()}`,
+      ...(hasCmds ? ['# WARNING: This script contains CUSTOM COMMANDS. Review them carefully before running!'] : []),
       '# ===========================================================',
       'set +e',
-      `echo "Running Velt Template: ${safeName}"`,
+      `echo "Running Velt Template: ${safeNameBash}"`,
       ''
     ];
     const sa = tpl.systemActions || [];
@@ -2822,7 +3548,7 @@ function buildTemplateScript(tpl) {
     if (sa.includes('upgrade_all')) lines.push(LINUX_ACTIONS.setup_upgrade_all.command);
     const pkgs = (tpl.apps || []).map(resolveLinuxPkg).filter(Boolean);
     if (pkgs.length) {
-      lines.push('', '# Install Packages', buildArchInstallCmd(pkgs));
+      lines.push('', '# Install Packages (Repo packages; verify any AUR packages manually)', buildArchInstallCmd(pkgs, []));
     }
     if ((tpl.commands || []).length) {
       lines.push('', '# Custom Commands');
@@ -2832,13 +3558,15 @@ function buildTemplateScript(tpl) {
     return lines.join('\n') + '\n';
   }
 
+  const safeNamePs = escapePsDoubleQuoted(safeNameRaw);
   const lines = [
     '# ===========================================================',
-    `# Velt Setup Template: ${safeName}`,
-    `# Author: @${tpl.author || 'user'} | Generated via Velt App`,
+    `# Velt Setup Template: ${safeNameRaw}`,
+    `# Author: @${safeAuthorRaw} | Generated via Velt v${app.getVersion()}`,
+    ...(hasCmds ? ['# WARNING: This script contains CUSTOM COMMANDS. Review them carefully before running!'] : []),
     '# ===========================================================',
     '$ErrorActionPreference = "Continue"',
-    `Write-Host "Running Velt Template: ${safeName}" -ForegroundColor Green`,
+    `Write-Host "Running Velt Template: ${safeNamePs}" -ForegroundColor Green`,
     ''
   ];
 
@@ -2894,16 +3622,22 @@ function buildTemplateScript(tpl) {
 
 function loadCustomTemplates() {
   const raw = loadJsonFile('custom-templates.json', []);
-  return Array.isArray(raw) ? raw.map((x) => normalizeTemplatePayload(x, x && x.id)) : [];
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const x of raw) {
+    const res = validateAndNormalizeTemplate(x, { fallbackId: x && x.id, defaultSource: (x && x.source) || 'local' });
+    if (res.ok) out.push(res.template);
+  }
+  return out;
 }
 
 function saveCustomTemplates(list) {
   saveJsonFile('custom-templates.json', list);
 }
 
-ipcMain.handle('templates-list', () => loadCustomTemplates());
+handleSecureIpc('templates-list', () => loadCustomTemplates());
 
-ipcMain.handle('worker-health', async () => {
+handleSecureIpc('worker-health', async () => {
   try {
     const res = await fetch(`${WORKER_BASE}/health`, {
       headers: { Accept: 'application/json', 'User-Agent': 'Velt-App/2.5' }
@@ -2916,7 +3650,7 @@ ipcMain.handle('worker-health', async () => {
   }
 });
 
-ipcMain.handle('templates-community', async () => {
+handleSecureIpc('templates-community', async () => {
   const loggedIn = Boolean(currentAuth.token && currentAuth.user);
   try {
     const res = await fetch(COMMUNITY_TEMPLATES_API, {
@@ -2927,30 +3661,33 @@ ipcMain.handle('templates-community', async () => {
     }
     const data = await res.json();
     const rawOfficial = Array.isArray(data && data.officialTemplates) ? data.officialTemplates : FALLBACK_OFFICIAL_TEMPLATES;
-    const officialTemplates = rawOfficial.map((x) => ({
-      ...normalizeTemplatePayload(x, x && x.id),
-      official: true,
-      author: 'Velt Official'
-    }));
+    const officialTemplates = rawOfficial
+      .map((x) => validateAndNormalizeTemplate(x, { fallbackId: x && x.id, defaultSource: 'official' }))
+      .filter((r) => r.ok)
+      .map((r) => ({ ...r.template, source: 'official', official: true, author: 'Velt Official' }));
 
     if (!loggedIn) {
       return { ok: true, authRequired: true, templates: [], officialTemplates };
     }
 
     const rawList = Array.isArray(data && data.templates) ? data.templates : [];
-    const templates = rawList.map((x) => ({
-      ...normalizeTemplatePayload(x, x && x.id),
-      community: true,
-      official: false,
-      avatar: (x && typeof x.avatar === 'string') ? x.avatar : ''
-    }));
+    const templates = rawList
+      .map((x) => ({ raw: x, res: validateAndNormalizeTemplate(x, { fallbackId: x && x.id, defaultSource: 'community' }) }))
+      .filter((item) => item.res.ok)
+      .map(({ raw, res }) => ({
+        ...res.template,
+        source: 'community',
+        community: true,
+        official: false,
+        avatar: (raw && typeof raw.avatar === 'string') ? raw.avatar : ''
+      }));
     return { ok: true, authRequired: false, templates, officialTemplates };
   } catch (err) {
     return { ok: false, authRequired: !loggedIn, error: (err && err.message) || 'Could not reach velt.hu templates.', templates: [], officialTemplates: FALLBACK_OFFICIAL_TEMPLATES };
   }
 });
 
-ipcMain.handle('templates-publish', async (_, tpl) => {
+handleSecureIpc('templates-publish', async (_, tpl) => {
   if (!currentAuth.token || !currentAuth.user) return { ok: false, authRequired: true, error: 'Sign in with GitHub first.' };
   const clean = normalizeTemplatePayload(tpl);
   if (!clean.name) return { ok: false, error: 'Template name is required.' };
@@ -2974,7 +3711,7 @@ ipcMain.handle('templates-publish', async (_, tpl) => {
   }
 });
 
-ipcMain.handle('templates-update-cloud', async (_, tpl) => {
+handleSecureIpc('templates-update-cloud', async (_, tpl) => {
   if (!currentAuth.token || !currentAuth.user) return { ok: false, authRequired: true, error: 'Sign in with GitHub first.' };
   const id = String((tpl && tpl.id) || '').trim();
   if (!id) return { ok: false, error: 'Missing template ID.' };
@@ -2998,7 +3735,7 @@ ipcMain.handle('templates-update-cloud', async (_, tpl) => {
   }
 });
 
-ipcMain.handle('templates-delete-cloud', async (_, id) => {
+handleSecureIpc('templates-delete-cloud', async (_, id) => {
   if (!currentAuth.token || !currentAuth.user) return { ok: false, authRequired: true, error: 'Sign in with GitHub first.' };
   const cleanId = String(id || '').trim();
   if (!cleanId) return { ok: false, error: 'Missing template ID.' };
@@ -3018,7 +3755,7 @@ ipcMain.handle('templates-delete-cloud', async (_, id) => {
   }
 });
 
-ipcMain.handle('templates-official-reset', async () => {
+handleSecureIpc('templates-official-reset', async () => {
   if (!currentAuth.token || !currentAuth.user || !currentAuth.user.isAdmin) return { ok: false, error: 'Admin permission required.' };
   try {
     const res = await fetch(`${WORKER_BASE}/official/reset`, {
@@ -3034,15 +3771,18 @@ ipcMain.handle('templates-official-reset', async () => {
   }
 });
 
-ipcMain.handle('templates-save', (_, tpl) => {
+handleSecureIpc('templates-save', (_, tpl) => {
   const list = loadCustomTemplates();
   const existingId = tpl && tpl.id ? String(tpl.id) : '';
   const idx = existingId ? list.findIndex((x) => x.id === existingId) : -1;
-  const entry = normalizeTemplatePayload(tpl, idx !== -1 ? existingId : `tpl_${Date.now()}`);
+  const existingSource = idx !== -1 && list[idx].source === 'imported' ? 'imported' : 'local';
+  const vRes = validateAndNormalizeTemplate(tpl, { fallbackId: idx !== -1 ? existingId : `tpl_${Date.now()}`, defaultSource: existingSource, requireName: true });
+  if (!vRes.ok) return { ok: false, error: vRes.error };
+  const entry = vRes.template;
+  entry.source = existingSource;
   entry.official = false;
   entry.updatedAt = new Date().toISOString();
 
-  if (!entry.name) return { ok: false, error: 'Template name is required.' };
   if (countTemplateEntries(entry) === 0) return { ok: false, error: 'Select at least 1 item (app, tweak, bloatware, DNS, or command).' };
 
   if (idx !== -1) list[idx] = entry;
@@ -3051,13 +3791,13 @@ ipcMain.handle('templates-save', (_, tpl) => {
   return { ok: true, template: entry, templates: list };
 });
 
-ipcMain.handle('templates-delete', (_, id) => {
+handleSecureIpc('templates-delete', (_, id) => {
   const next = loadCustomTemplates().filter((x) => x.id !== id);
   saveCustomTemplates(next);
   return { ok: true, templates: next };
 });
 
-ipcMain.handle('templates-export', async (_, tpl) => {
+handleSecureIpc('templates-export', async (_, tpl) => {
   const clean = normalizeTemplatePayload(tpl);
   const name = clean.name || 'velt-template';
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'velt-template';
@@ -3099,7 +3839,7 @@ ipcMain.handle('templates-export', async (_, tpl) => {
   return { ok: true, path: res.filePath };
 });
 
-ipcMain.handle('templates-export-ps1', async (_, tpl) => {
+handleSecureIpc('templates-export-ps1', async (_, tpl) => {
   const clean = normalizeTemplatePayload(tpl);
   const name = clean.name || 'velt-template';
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'velt-template';
@@ -3118,7 +3858,7 @@ ipcMain.handle('templates-export-ps1', async (_, tpl) => {
   return { ok: true, path: res.filePath };
 });
 
-ipcMain.handle('templates-import', async () => {
+handleSecureIpc('templates-import', async () => {
   const res = await dialog.showOpenDialog(mainWindow, {
     title: 'Import Velt / Winget Template JSON',
     properties: ['openFile'],
@@ -3127,37 +3867,56 @@ ipcMain.handle('templates-import', async () => {
   if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, canceled: true };
 
   try {
+    const fstat = fs.statSync(res.filePaths[0]);
+    if (!fstat.isFile() || fstat.size > 256 * 1024) {
+      return { ok: false, error: 'Template JSON file is too large (max 256 KB) or invalid.' };
+    }
     const raw = fs.readFileSync(res.filePaths[0], 'utf8').replace(/^\uFEFF/, '');
     const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, error: 'Invalid template JSON structure.' };
+    }
     const extractedApps = [];
-    if (Array.isArray(parsed.Sources)) {
+    if (parsed.Sources !== undefined) {
+      if (!Array.isArray(parsed.Sources)) return { ok: false, error: 'Invalid Sources array in JSON.' };
       for (const srcItem of parsed.Sources) {
-        if (Array.isArray(srcItem.Packages)) {
-          for (const pkgItem of srcItem.Packages) {
-            const id = pkgItem && (pkgItem.PackageIdentifier || pkgItem.id);
-            if ((isValidWingetId(id) || isValidArchPkgName(id)) && !extractedApps.includes(id)) extractedApps.push(id);
+        if (!srcItem || !Array.isArray(srcItem.Packages)) continue;
+        for (const pkgItem of srcItem.Packages) {
+          const id = pkgItem && (pkgItem.PackageIdentifier || pkgItem.id);
+          if (typeof id !== 'string' || (!isValidWingetId(id) && !isValidArchPkgName(id))) {
+            return { ok: false, error: `Invalid package ID in imported JSON: ${sanitizeSingleLine(id, 40)}` };
           }
+          if (!extractedApps.includes(id)) extractedApps.push(id);
         }
       }
-    } else if (Array.isArray(parsed.apps)) {
+    } else if (parsed.apps !== undefined) {
+      if (!Array.isArray(parsed.apps)) return { ok: false, error: 'Invalid apps array in JSON.' };
       for (const id of parsed.apps) {
-        if ((isValidWingetId(id) || isValidArchPkgName(id)) && !extractedApps.includes(id)) extractedApps.push(id);
+        if (typeof id !== 'string' || (!isValidWingetId(id) && !isValidArchPkgName(id))) {
+          return { ok: false, error: `Invalid package ID in imported JSON: ${sanitizeSingleLine(id, 40)}` };
+        }
+        if (!extractedApps.includes(id)) extractedApps.push(id);
       }
     }
 
-    const meta = (parsed.VeltMetadata && typeof parsed.VeltMetadata === 'object') ? parsed.VeltMetadata : {};
-    const entry = normalizeTemplatePayload({
+    const meta = (parsed.VeltMetadata && typeof parsed.VeltMetadata === 'object' && !Array.isArray(parsed.VeltMetadata)) ? parsed.VeltMetadata : {};
+    const vRes = validateAndNormalizeTemplate({
       id: `tpl_${Date.now()}`,
       name: String(meta.templateName || parsed.name || path.basename(res.filePaths[0], '.json')).trim(),
-      description: meta.description || parsed.description || '',
-      author: meta.author || parsed.author || '',
+      description: meta.description !== undefined ? meta.description : (parsed.description || ''),
+      author: meta.author !== undefined ? meta.author : (parsed.author || ''),
+      source: 'imported',
       apps: extractedApps,
-      tweaks: (meta.tweaks && typeof meta.tweaks === 'object') ? meta.tweaks : (parsed.tweaks || {}),
-      bloatware: Array.isArray(meta.bloatware) ? meta.bloatware : (parsed.bloatware || []),
-      systemActions: Array.isArray(meta.systemActions) ? meta.systemActions : (parsed.systemActions || []),
-      dns: meta.dns || parsed.dns || '',
-      commands: Array.isArray(meta.commands) ? meta.commands : (parsed.commands || [])
-    });
+      tweaks: meta.tweaks !== undefined ? meta.tweaks : (parsed.tweaks || {}),
+      bloatware: meta.bloatware !== undefined ? meta.bloatware : (parsed.bloatware || []),
+      systemActions: meta.systemActions !== undefined ? meta.systemActions : (parsed.systemActions || []),
+      dns: meta.dns !== undefined ? meta.dns : (parsed.dns || ''),
+      commands: meta.commands !== undefined ? meta.commands : (parsed.commands || [])
+    }, { defaultSource: 'imported', requireName: true });
+    if (!vRes.ok) return { ok: false, error: `Rejected invalid template JSON: ${vRes.error}` };
+    const entry = vRes.template;
+    entry.source = 'imported';
+    entry.official = false;
 
     const list = loadCustomTemplates();
     list.unshift(entry);
@@ -3169,14 +3928,72 @@ ipcMain.handle('templates-import', async () => {
   }
 });
 
-ipcMain.handle('templates-apply', async (_, tpl) => {
-  const clean = normalizeTemplatePayload(tpl);
+handleSecureIpc('templates-apply', async (_, tpl) => {
+  const vRes = validateAndNormalizeTemplate(tpl, { defaultSource: 'local' });
+  if (!vRes.ok) {
+    return { ok: false, error: `Invalid template rejected: ${vRes.error}` };
+  }
+  const clean = vRes.template;
+  const savedLocal = loadCustomTemplates().find((x) => x.id === clean.id);
+  let effectiveSource = clean.source;
+  if (tpl && tpl.community) effectiveSource = 'community';
+  else if (savedLocal && savedLocal.source === 'imported') effectiveSource = 'imported';
+  else if (effectiveSource === 'official' && !FALLBACK_OFFICIAL_TEMPLATES.some((o) => o.id === clean.id)) {
+    effectiveSource = 'official';
+  }
+  clean.source = effectiveSource;
+
   const name = clean.name || 'Template';
   if (countTemplateEntries(clean) === 0) {
     return { ok: false, error: 'Template has no actions to execute.' };
   }
 
-  sendToUI('runner-output', { stream: 'meta', text: `=== Executing Template: ${name} (${countTemplateEntries(clean)} items) ===` });
+  const isUntrustedSource = effectiveSource === 'community' || effectiveSource === 'imported';
+  const previewText = formatTemplatePreviewText(clean);
+  const mainConfirm = await dialog.showMessageBox(mainWindow, {
+    type: isUntrustedSource ? 'warning' : 'question',
+    title: 'Confirm Template Execution',
+    message: `Apply template "${name}" (${effectiveSource})?`,
+    detail: previewText + (isUntrustedSource && clean.commands.length > 0
+      ? '\n\nSECURITY NOTICE: Because this is a community/imported template, its custom commands are BLOCKED by default and will require separate per-command approval.'
+      : ''),
+    buttons: ['Cancel', 'Apply Template'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true
+  });
+  if (mainConfirm.response !== 1) {
+    return { ok: false, canceled: true };
+  }
+
+  // Approve custom commands separately for community / imported templates (K1)
+  const approvedCommands = [];
+  if (clean.commands.length > 0) {
+    if (isUntrustedSource) {
+      for (let i = 0; i < clean.commands.length; i++) {
+        const c = clean.commands[i];
+        const cmdRes = await dialog.showMessageBox(mainWindow, {
+          type: 'warning',
+          title: `Approve Untrusted Command (${i + 1}/${clean.commands.length})`,
+          message: `This ${effectiveSource} template by "${clean.author || 'unknown'}" wants to execute a custom command:`,
+          detail: `Shell: ${c.shell}\n\nCommand:\n${c.cmd}\n\nWARNING: Running untrusted shell commands can compromise your PC. Only allow commands you fully understand.`,
+          buttons: ['Skip Command', 'Run This Command', 'Skip All Remaining'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true
+        });
+        if (cmdRes.response === 1) {
+          approvedCommands.push(c);
+        } else if (cmdRes.response === 2) {
+          break;
+        }
+      }
+    } else {
+      approvedCommands.push(...clean.commands);
+    }
+  }
+
+  sendToUI('runner-output', { stream: 'meta', text: `=== Executing Template: ${name} (${effectiveSource}, ${countTemplateEntries(clean)} items) ===` });
 
   if (clean.systemActions.includes('restore_point')) {
     enqueueShellTask(ACTIONS.setup_restore_point.command, 'tpl_restore_point', `[${name}] Snapshot / Restore Point`);
@@ -3241,17 +4058,23 @@ ipcMain.handle('templates-apply', async (_, tpl) => {
   if (clean.apps.length > 0) {
     if (IS_LINUX) {
       const pkgs = clean.apps.map(resolveLinuxPkg).filter(Boolean);
-      if (pkgs.length) enqueueShellTask(buildArchInstallCmd(pkgs), `tpl_apps_${pkgs.length}`, `[${name}] Install ${pkgs.length} packages`);
+      if (pkgs.length) {
+        await confirmAndEnqueueArchInstall(pkgs, `tpl_apps_${pkgs.length}`, `[${name}] Install ${pkgs.length} packages`, `Template: ${name} (${effectiveSource})`);
+      }
     } else {
+      const safeNamePs = escapePsDoubleQuoted(name);
       const cmd = clean.apps
-        .map((id) => `Write-Output "=== [${name.replace(/"/g, '')}] Installing ${id} ==="; winget install --id ${id} -e --accept-package-agreements --accept-source-agreements`)
+        .map((id) => `Write-Output "=== [${safeNamePs}] Installing ${id} ==="; winget install --id ${id} -e --accept-package-agreements --accept-source-agreements`)
         .join('; ');
       enqueueShellTask(cmd, `tpl_apps_${clean.apps.length}`, `[${name}] Install ${clean.apps.length} apps`);
     }
   }
 
-  for (let i = 0; i < clean.commands.length; i++) {
-    const c = clean.commands[i];
+  if (clean.commands.length > approvedCommands.length) {
+    sendToUI('runner-output', { stream: 'meta', text: `[Security] Skipped ${clean.commands.length - approvedCommands.length} unapproved custom command(s) in "${name}".` });
+  }
+  for (let i = 0; i < approvedCommands.length; i++) {
+    const c = approvedCommands[i];
     const runCmd = IS_LINUX
       ? c.cmd
       : (c.shell === 'cmd' ? `cmd.exe /c "${c.cmd.replace(/"/g, '\\"')}"` : c.cmd);
@@ -3261,7 +4084,7 @@ ipcMain.handle('templates-apply', async (_, tpl) => {
   return { ok: true };
 });
 
-ipcMain.handle('app-changelog', async () => {
+handleSecureIpc('app-changelog', async () => {
   try {
     const res = await fetch(`${GITHUB_API}/repos/${UPDATE_CONFIG.owner}/${UPDATE_CONFIG.repo}/releases?per_page=10`, {
       headers: getGithubHeaders()
@@ -3284,9 +4107,9 @@ ipcMain.handle('app-changelog', async () => {
 });
 
 // Updater & External
-ipcMain.handle('app-check-update', () => checkForUpdates(true));
-ipcMain.handle('app-install-update', () => downloadAndInstallUpdate());
-ipcMain.handle('open-spotify', () => {
+handleSecureIpc('app-check-update', () => checkForUpdates(true));
+handleSecureIpc('app-install-update', () => downloadAndInstallUpdate());
+handleSecureIpc('open-spotify', () => {
   if (IS_LINUX) {
     runShellQuick('(command -v spotify >/dev/null 2>&1 && nohup spotify >/dev/null 2>&1 &) || (command -v spotify-launcher >/dev/null 2>&1 && nohup spotify-launcher >/dev/null 2>&1 &) || xdg-open spotify: >/dev/null 2>&1 &', 3000);
     return { ok: true };
@@ -3294,7 +4117,7 @@ ipcMain.handle('open-spotify', () => {
   shell.openExternal('spotify:');
   return { ok: true };
 });
-ipcMain.handle('open-system-uri', (_, uri) => {
+handleSecureIpc('open-system-uri', (_, uri) => {
   if (!ALLOWED_SYSTEM_URIS.has(uri)) return { ok: false };
   if (IS_LINUX) {
     if (uri === 'ms-settings:startupapps') {
@@ -3307,8 +4130,12 @@ ipcMain.handle('open-system-uri', (_, uri) => {
   shell.openExternal(uri);
   return { ok: true };
 });
-ipcMain.handle('open-external', (_, url) => {
-  if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url);
+handleSecureIpc('open-external', (_, url) => {
+  if (!isAllowedHttpsUrl(url, ALLOWED_EXTERNAL_HOSTS)) {
+    appendLogFile('warn', `Blocked open-external URL: ${String(url || '').slice(0, 120)}`);
+    return { ok: false, error: 'Blocked external URL (must be HTTPS on an allowlisted domain).' };
+  }
+  shell.openExternal(url.trim());
   return { ok: true };
 });
 

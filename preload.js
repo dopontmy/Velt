@@ -58,6 +58,8 @@ contextBridge.exposeInMainWorld('velt', {
     updateCustom: (game) => ipcRenderer.invoke('games-update-custom', game),
     removeCustom: (id) => ipcRenderer.invoke('games-remove-custom', id),
     updateMeta: (id, meta) => ipcRenderer.invoke('games-update-meta', { id, meta }),
+    setModFolder: (id) => ipcRenderer.invoke('games-set-mod-folder', id),
+    clearModFolder: (id) => ipcRenderer.invoke('games-clear-mod-folder', id),
     launch: (id) => ipcRenderer.invoke('games-launch', id),
     openFolder: (id) => ipcRenderer.invoke('games-open-folder', id),
     openModFolder: (id) => ipcRenderer.invoke('games-open-mod-folder', id)

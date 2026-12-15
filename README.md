@@ -1,4 +1,4 @@
-# Velt v2.1.0
+# Velt v2.2.0
 
 A lightweight, modular, open-source Windows 10/11 desktop utility for fresh PC setup, package management, reversible tweaks, game launching, and system/network diagnostics.
 

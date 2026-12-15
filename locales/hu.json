@@ -451,5 +451,7 @@
   "lx_bloat_btn_3": "Journal vágása (100M)",
   "lx_bloat_btn_4": "Bélyegképek törlése",
   "lx_bloat_btn_5": "Coredump-ok törlése",
-  "lx_bloat_btn_6": "Használatlan Flatpakek törlése"
+  "lx_bloat_btn_6": "Használatlan Flatpakek törlése",
+  "set_autostart": "Automatikus indítás a Windows elindításakor",
+  "lx_set_autostart": "Automatikus indítás rendszerindításkor (Autostart)"
 }

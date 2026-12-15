@@ -451,5 +451,7 @@
   "lx_bloat_btn_3": "Trim Journal (100M)",
   "lx_bloat_btn_4": "Clear Thumbnails",
   "lx_bloat_btn_5": "Clear Coredumps",
-  "lx_bloat_btn_6": "Remove Unused Flatpaks"
+  "lx_bloat_btn_6": "Remove Unused Flatpaks",
+  "set_autostart": "Start Velt automatically when Windows starts",
+  "lx_set_autostart": "Start Velt automatically on login (Autostart)"
 }

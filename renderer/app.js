@@ -269,6 +269,14 @@
   if ($('set-lang-en')) $('set-lang-en').addEventListener('click', () => applyLanguage('en'));
   if ($('set-lang-hu')) $('set-lang-hu').addEventListener('click', () => applyLanguage('hu'));
 
+  if ($('cb-autostart')) {
+    $('cb-autostart').addEventListener('change', async (e) => {
+      const res = await window.velt.setSettings({ openAtLogin: e.target.checked });
+      if (res && !res.ok) {
+        $('cb-autostart').checked = !e.target.checked;
+      }
+    });
+  }
   $('cb-tray-minimize').addEventListener('change', (e) => {
     window.velt.setSettings({ minimizeToTray: e.target.checked });
   });
@@ -2346,6 +2354,7 @@
       if (Array.isArray(meta.presets)) setupPresets = meta.presets;
     }
     if (settings) {
+      if ($('cb-autostart')) $('cb-autostart').checked = Boolean(settings.openAtLogin);
       $('cb-tray-minimize').checked = Boolean(settings.minimizeToTray);
       if ($('cb-notifications')) $('cb-notifications').checked = settings.notifications !== false;
     }

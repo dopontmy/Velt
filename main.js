@@ -452,10 +452,67 @@ function saveJsonFile(fileName, data) {
   fs.writeFileSync(p, JSON.stringify(data, null, 2), 'utf8');
 }
 
+function getLinuxAutostartFile() {
+  return path.join(os.homedir(), '.config', 'autostart', 'velt.desktop');
+}
+
+function getAutostartState() {
+  try {
+    if (IS_WIN) {
+      return Boolean(app.getLoginItemSettings().openAtLogin);
+    }
+    if (IS_LINUX) {
+      return fs.existsSync(getLinuxAutostartFile());
+    }
+  } catch {}
+  return false;
+}
+
+function applyAutostartSetting(enabled) {
+  const flag = Boolean(enabled);
+  try {
+    if (IS_WIN) {
+      app.setLoginItemSettings({
+        openAtLogin: flag,
+        path: process.execPath,
+        args: []
+      });
+      return { ok: true, enabled: flag };
+    }
+    if (IS_LINUX) {
+      const desktopFile = getLinuxAutostartFile();
+      if (flag) {
+        fs.mkdirSync(path.dirname(desktopFile), { recursive: true });
+        const execCmd = process.env.APPIMAGE || process.execPath;
+        const content = [
+          '[Desktop Entry]',
+          'Type=Application',
+          'Name=Velt',
+          'Comment=Velt System Utility',
+          `Exec=${execCmd}`,
+          'Terminal=false',
+          'X-GNOME-Autostart-enabled=true'
+        ].join('
+') + '
+';
+        fs.writeFileSync(desktopFile, content, 'utf8');
+      } else if (fs.existsSync(desktopFile)) {
+        fs.unlinkSync(desktopFile);
+      }
+      return { ok: true, enabled: flag };
+    }
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || 'Failed to update startup setting.' };
+  }
+  return { ok: false, error: 'Autostart not supported on this platform.' };
+}
+
 function getSettings() {
-  const defaults = { minimizeToTray: false, notifications: true };
+  const defaults = { minimizeToTray: false, notifications: true, openAtLogin: false };
   const saved = loadJsonFile('settings.json', {});
-  return { ...defaults, ...(saved && typeof saved === 'object' ? saved : {}) };
+  const merged = { ...defaults, ...(saved && typeof saved === 'object' ? saved : {}) };
+  merged.openAtLogin = getAutostartState();
+  return merged;
 }
 
 function showToast(title, body) {
@@ -1908,9 +1965,23 @@ ipcMain.handle('winget-repair', () => {
 
 ipcMain.handle('settings-get', () => getSettings());
 ipcMain.handle('settings-set', (_, patch) => {
-  const next = { ...getSettings(), ...(patch && typeof patch === 'object' ? patch : {}) };
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  let autostartRes = null;
+  if (Object.prototype.hasOwnProperty.call(p, 'openAtLogin')) {
+    autostartRes = applyAutostartSetting(Boolean(p.openAtLogin));
+    if (autostartRes && autostartRes.ok) {
+      sendToUI('runner-output', {
+        stream: 'ok',
+        text: p.openAtLogin ? 'Autostart enabled (Velt will launch on system startup).' : 'Autostart disabled.'
+      });
+    } else if (autostartRes && autostartRes.error) {
+      sendToUI('runner-output', { stream: 'stderr', text: autostartRes.error });
+    }
+  }
+  const next = { ...getSettings(), ...p };
+  if (autostartRes && autostartRes.ok) next.openAtLogin = Boolean(p.openAtLogin);
   saveJsonFile('settings.json', next);
-  return { ok: true, settings: next };
+  return { ok: autostartRes ? autostartRes.ok : true, settings: next, error: autostartRes && !autostartRes.ok ? autostartRes.error : undefined };
 });
 
 // Actions & Queue

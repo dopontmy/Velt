@@ -1,6 +1,6 @@
 {
   "name": "velt",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Velt 2.5 - Lightweight Windows & CachyOS/Arch Linux Utility, Template Studio & System Toolkit",
   "author": "Domy",
   "main": "main.js",

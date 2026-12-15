@@ -1,12 +1,12 @@
 {
   "name": "velt",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "description": "Velt 2.5 - Lightweight Windows & CachyOS/Arch Linux Utility, Template Studio & System Toolkit",
   "author": "Domy",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/core.test.js",
+    "test": "node --check main.js && node --check preload.js && node --check renderer/app.js && node --check admin-helper.js && node --check updater-verify.js && node --check lib/core-utils.js && node --test tests/core.test.js",
     "build": "electron-builder --win",
     "patch": "node tools/patch-velt.js",
     "build:linux": "electron-builder --linux",
@@ -80,7 +80,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "executableName": "velt"
     },
     "appImage": {
       "artifactName": "Velt-Linux.AppImage"

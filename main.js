@@ -35,6 +35,9 @@ if (!gotLock) {
 if (IS_WIN) {
   app.setAppUserModelId('hu.velt.app');
 }
+if (IS_LINUX) {
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+}
 
 function getDistroName() {
   if (!IS_LINUX) return `${os.type()} ${os.release()}`;
@@ -492,9 +495,7 @@ function applyAutostartSetting(enabled) {
           `Exec=${execCmd}`,
           'Terminal=false',
           'X-GNOME-Autostart-enabled=true'
-        ].join('
-') + '
-';
+        ].join('\n') + '\n';
         fs.writeFileSync(desktopFile, content, 'utf8');
       } else if (fs.existsSync(desktopFile)) {
         fs.unlinkSync(desktopFile);

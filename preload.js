@@ -96,12 +96,29 @@ contextBridge.exposeInMainWorld('velt', {
   onOutput: (cb) => ipcRenderer.on('runner-output', (_, data) => cb(data)),
   onStatus: (cb) => ipcRenderer.on('runner-status', (_, data) => cb(data)),
 
-  // Custom Setup Templates & Changelog
+  // GitHub Auth (System Browser OAuth)
+  auth: {
+    get: () => ipcRenderer.invoke('auth-get'),
+    login: () => ipcRenderer.invoke('auth-login'),
+    cancelLogin: () => ipcRenderer.invoke('auth-cancel'),
+    logout: () => ipcRenderer.invoke('auth-logout'),
+    onChange: (cb) => ipcRenderer.on('auth-changed', (_, data) => cb(data)),
+    onPending: (cb) => ipcRenderer.on('auth-pending', (_, data) => cb(data))
+  },
+
+  // Custom Setup Templates, Community, Official & Admin
   templates: {
     list: () => ipcRenderer.invoke('templates-list'),
+    fetchCommunity: () => ipcRenderer.invoke('templates-community'),
+    publish: (tpl) => ipcRenderer.invoke('templates-publish', tpl),
+    updateCloud: (tpl) => ipcRenderer.invoke('templates-update-cloud', tpl),
+    deleteCloud: (id) => ipcRenderer.invoke('templates-delete-cloud', id),
+    resetOfficial: () => ipcRenderer.invoke('templates-official-reset'),
+    workerHealth: () => ipcRenderer.invoke('worker-health'),
     save: (tpl) => ipcRenderer.invoke('templates-save', tpl),
     delete: (id) => ipcRenderer.invoke('templates-delete', id),
     exportJson: (tpl) => ipcRenderer.invoke('templates-export', tpl),
+    exportPs1: (tpl) => ipcRenderer.invoke('templates-export-ps1', tpl),
     importJson: () => ipcRenderer.invoke('templates-import'),
     apply: (tpl) => ipcRenderer.invoke('templates-apply', tpl)
   },

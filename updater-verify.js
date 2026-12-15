@@ -20,7 +20,7 @@ function sha256File(filePath) {
 }
 
 /**
- * Parses a "<hash>  Velt-Setup.exe" or bare "<hash>" SHA256 file.
+ * Parses a "<hash>  filename" or bare "<hash>" SHA256 file.
  * Returns lowercase 64-char hex string or null if invalid.
  * @param {string} text
  * @returns {string|null}
@@ -35,10 +35,10 @@ function parseHash(text) {
 }
 
 /**
- * Verifies the downloaded installer against the release's velt-setup.exe.sha256 asset.
+ * Verifies the downloaded installer against the release's `<assetName>.sha256` asset.
  * Fail-closed: throws on missing asset, invalid format, network error, or hash mismatch.
  * @param {string} setupPath
- * @param {{ tagName?: string, latestVersion?: string }} info
+ * @param {{ tagName?: string, latestVersion?: string, assetName?: string }} info
  * @param {{ owner: string, repo: string }} config
  * @param {Record<string, string>} headers
  * @returns {Promise<{ ok: true, expected: string, actual: string }>}
@@ -53,6 +53,8 @@ async function verifyInstaller(setupPath, info, config, headers = {}) {
     throw new Error('SHA256 verification failed: missing release tag.');
   }
 
+  const expectedAssetName = ((info && info.assetName) || 'Velt-Setup.exe').toLowerCase() + '.sha256';
+
   const releaseUrl = `${GITHUB_API}/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/releases/tags/${encodeURIComponent(tag)}`;
   const relRes = await fetch(releaseUrl, { headers });
   if (!relRes.ok) {
@@ -61,9 +63,11 @@ async function verifyInstaller(setupPath, info, config, headers = {}) {
 
   const release = await relRes.json();
   const assets = Array.isArray(release.assets) ? release.assets : [];
-  const shaAsset = assets.find((a) => String(a.name || '').toLowerCase() === 'velt-setup.exe.sha256');
+  const shaAsset =
+    assets.find((a) => String(a.name || '').toLowerCase() === expectedAssetName) ||
+    assets.find((a) => String(a.name || '').toLowerCase() === 'velt-setup.exe.sha256');
   if (!shaAsset || !shaAsset.url) {
-    throw new Error('SHA256 verification failed: velt-setup.exe.sha256 asset is missing from this release.');
+    throw new Error(`SHA256 verification failed: ${expectedAssetName} asset is missing from this release.`);
   }
 
   const assetHeaders = { ...headers, Accept: 'application/octet-stream' };

@@ -1,14 +1,16 @@
 {
   "name": "velt",
-  "version": "2.1.0",
-  "description": "Velt 2.1 - Lightweight Windows Utility, Custom Templates, Package Manager & System Toolkit",
+  "version": "2.5.0",
+  "description": "Velt 2.5 - Lightweight Windows & CachyOS/Arch Linux Utility, Template Studio & System Toolkit",
   "author": "Domy",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/core.test.js",
     "build": "electron-builder --win",
-    "patch": "node tools/patch-velt.js"
+    "patch": "node tools/patch-velt.js",
+    "build:linux": "electron-builder --linux",
+    "build:cachyos": "electron-builder --linux pacman AppImage"
   },
   "devDependencies": {
     "electron": "^32.2.0",
@@ -50,6 +52,50 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Velt",
       "artifactName": "Velt-Setup.exe"
+    },
+    "linux": {
+      "icon": "assets/icon.png",
+      "category": "Utility",
+      "maintainer": "Domy <velt.hu>",
+      "vendor": "Velt",
+      "synopsis": "Lightweight Windows & CachyOS/Arch Linux Utility",
+      "desktop": {
+        "entry": {
+          "Name": "Velt",
+          "Comment": "Lightweight CachyOS / Arch System Utility & Game Launcher",
+          "Categories": "Utility;System;",
+          "StartupWMClass": "Velt"
+        }
+      },
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "pacman",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "appImage": {
+      "artifactName": "Velt-Linux.AppImage"
+    },
+    "pacman": {
+      "artifactName": "Velt-CachyOS.pacman",
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libxss",
+        "libxtst",
+        "xdg-utils",
+        "libsecret"
+      ]
     }
   }
 }

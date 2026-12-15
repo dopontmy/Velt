@@ -1,4 +1,4 @@
-name: Build & Release Velt Setup
+name: Build & Release Velt (Windows + CachyOS/Linux)
 
 on:
   push:
@@ -16,9 +16,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-release:
-    runs-on: windows-latest
+  check-release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      exists: ${{ steps.ver.outputs.exists }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
+      - name: Read app version & check existing release
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version.trim()")
+          tag="v$v"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release $tag already exists. Bump version in package.json to publish a new release."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-windows:
+    runs-on: windows-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -39,51 +62,106 @@ jobs:
           REPO_FULL: ${{ github.repository }}
         run: node -e "const fs=require('fs');const [owner,repo]=process.env.REPO_FULL.split('/');fs.writeFileSync('update-config.json',JSON.stringify({owner,repo}));"
 
-      - name: Read app version & check existing release
-        id: ver
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version.Trim()
-          $tag = "v$v"
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-
-          $ErrorActionPreference = 'Continue'
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            "exists=true" >> $env:GITHUB_OUTPUT
-            Write-Output "::warning::Release $tag already exists. Bump version in package.json to publish a new release. Skipping Publish step."
-          } else {
-            "exists=false" >> $env:GITHUB_OUTPUT
-          }
-          $global:LASTEXITCODE = 0
-
       - name: Build Windows Installer (Velt-Setup.exe)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
 
-      - name: Generate SHA256 checksum
+      - name: Generate Windows SHA256
         shell: pwsh
         run: |
           $hash = (Get-FileHash -Path "dist/Velt-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Velt-Setup.exe" | Set-Content -Path "dist/Velt-Setup.exe.sha256" -NoNewline -Encoding ascii
           Get-Content "dist/Velt-Setup.exe.sha256"
 
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: velt-windows
+          path: |
+            dist/Velt-Setup.exe
+            dist/Velt-Setup.exe.sha256
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install pacman packaging dependency (libarchive-tools)
+        run: sudo apt-get update && sudo apt-get install -y libarchive-tools
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Generate update-config.json
+        env:
+          REPO_FULL: ${{ github.repository }}
+        run: node -e "const fs=require('fs');const [owner,repo]=process.env.REPO_FULL.split('/');fs.writeFileSync('update-config.json',JSON.stringify({owner,repo}));"
+
+      - name: Build CachyOS & Linux Packages (AppImage + pacman)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run build:cachyos
+
+      - name: Generate Linux SHA256 checksums
+        run: |
+          cd dist
+          sha256sum Velt-Linux.AppImage > Velt-Linux.AppImage.sha256
+          sha256sum Velt-CachyOS.pacman > Velt-CachyOS.pacman.sha256
+          cat Velt-Linux.AppImage.sha256 Velt-CachyOS.pacman.sha256
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: velt-linux
+          path: |
+            dist/Velt-Linux.AppImage
+            dist/Velt-Linux.AppImage.sha256
+            dist/Velt-CachyOS.pacman
+            dist/Velt-CachyOS.pacman.sha256
+
+  publish-release:
+    needs: [check-release, build-windows, build-linux]
+    if: needs.check-release.outputs.exists != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -la release-files
+
       - name: Publish GitHub Release
-        if: steps.ver.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: ${{ steps.ver.outputs.tag }}
-          name: Velt ${{ steps.ver.outputs.tag }}
+          tag_name: ${{ needs.check-release.outputs.tag }}
+          name: Velt ${{ needs.check-release.outputs.tag }}
           body_path: RELEASE_NOTES.md
           generate_release_notes: true
           make_latest: true
           files: |
-            dist/Velt-Setup.exe
-            dist/Velt-Setup.exe.sha256
+            release-files/Velt-Setup.exe
+            release-files/Velt-Setup.exe.sha256
+            release-files/Velt-Linux.AppImage
+            release-files/Velt-Linux.AppImage.sha256
+            release-files/Velt-CachyOS.pacman
+            release-files/Velt-CachyOS.pacman.sha256

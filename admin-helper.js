@@ -1,11 +1,15 @@
 const { spawn } = require('child_process');
 
 /**
- * Checks whether the current Windows process has Administrator privileges
- * using `net session` (exit code 0 => elevated).
+ * Checks whether the current process has elevated privileges:
+ * - Windows: `net session` (exit code 0 => elevated)
+ * - Linux/CachyOS: `process.getuid() === 0`
  * @returns {Promise<boolean>}
  */
 function isAdmin() {
+  if (process.platform === 'linux' || process.platform === 'darwin') {
+    return Promise.resolve(typeof process.getuid === 'function' && process.getuid() === 0);
+  }
   if (process.platform !== 'win32') {
     return Promise.resolve(false);
   }
@@ -36,12 +40,19 @@ function escapePsSingleQuote(str) {
 }
 
 /**
- * Relaunches the Electron app with Administrator privileges via UAC (Start-Process -Verb RunAs).
- * Works in both packaged and development modes, then exits the current instance after 500 ms.
+ * Relaunches the Electron app with Administrator privileges on Windows via UAC.
+ * On Linux/CachyOS, privileged commands are elevated on-demand via `pkexec` (Polkit)
+ * so the GUI stays safely in the user session (Wayland/X11/DBus compatible).
  * @param {import('electron').App} app
  * @returns {{ ok: boolean, error?: string }}
  */
 function relaunchAsAdmin(app) {
+  if (process.platform === 'linux') {
+    return {
+      ok: false,
+      error: 'On CachyOS / Linux, Velt elevates privileged commands automatically via pkexec (Polkit) — no root relaunch needed.'
+    };
+  }
   if (process.platform !== 'win32') {
     return { ok: false, error: 'Elevation is only supported on Windows.' };
   }

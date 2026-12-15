@@ -2,9 +2,9 @@
 <html lang="en" data-theme="dark" data-accent="emerald">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://github.com; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Velt 2.1</title>
+  <title>Velt 2.4</title>
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -25,6 +25,20 @@
     </div>
 
     <div class="tb-right">
+      <button type="button" class="tb-auth-btn" id="btn-tb-login">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+        <span data-i18n="btn_gh_signin">Sign in</span>
+      </button>
+      <div class="tb-user-chip hidden" id="tb-user-chip">
+        <img class="tb-user-avatar" id="tb-user-avatar" src="" alt="" />
+        <span class="tb-user-name" id="tb-user-name">@user</span>
+        <span class="admin-pill hidden" id="tb-admin-pill">ADMIN</span>
+        <button type="button" class="tb-logout-btn" id="btn-tb-logout" title="Sign out">✕</button>
+      </div>
+      <button type="button" class="tb-discord-btn" id="btn-tb-discord" title="dc.velt.hu">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+        <span data-i18n="btn_discord_short">Discord</span>
+      </button>
       <button type="button" class="win-btn" id="btn-min" title="Minimize">—</button>
       <button type="button" class="win-btn" id="btn-max" title="Maximize">□</button>
       <button type="button" class="win-btn close" id="btn-close" title="Close">✕</button>
@@ -45,32 +59,19 @@
           <button class="nav-btn" data-tab="system" type="button"><span data-i18n="nav_system">System &amp; Disk</span></button>
           <button class="nav-btn" data-tab="network" type="button"><span data-i18n="nav_network">Network &amp; HW</span></button>
           <button class="nav-btn" data-tab="changelog" type="button"><span data-i18n="nav_changelog">Changelog</span></button>
+          <button class="nav-btn" data-tab="settings" type="button"><span data-i18n="nav_settings">Settings</span></button>
+          <button class="nav-btn nav-admin hidden" id="nav-btn-admin" data-tab="admin" type="button"><span data-i18n="nav_admin">Admin Panel</span></button>
         </nav>
       </div>
 
       <div class="sidebar-bottom">
-        <div class="theme-row">
-          <button type="button" class="btn btn-sm" id="btn-theme-toggle" data-i18n="btn_theme_toggle">Theme</button>
-          <div class="accent-dots" id="accent-dots">
-            <button type="button" class="accent-dot active" data-c="emerald" title="Emerald"></button>
-            <button type="button" class="accent-dot" data-c="gold" title="Gold"></button>
-            <button type="button" class="accent-dot" data-c="blue" title="Blue"></button>
-            <button type="button" class="accent-dot" data-c="purple" title="Purple"></button>
-            <button type="button" class="accent-dot" data-c="red" title="Red"></button>
-          </div>
-        </div>
-
-        <label class="tray-toggle">
-          <input type="checkbox" id="cb-tray-minimize" />
-          <span data-i18n="tray_minimize">Minimize to Tray on close</span>
-        </label>
-
         <div class="lang-switch">
           <button class="lang-btn active" id="lang-en" type="button">EN</button>
           <button class="lang-btn" id="lang-hu" type="button">HU</button>
         </div>
 
         <div class="links-row">
+          <button class="link-btn link-discord" id="link-discord" type="button" data-i18n="link_discord">Discord (dc.velt.hu)</button>
           <button class="link-btn" id="link-github" type="button">GitHub</button>
           <button class="link-btn" id="link-website" type="button" data-i18n="link_website">Website</button>
           <button class="link-btn" id="link-support" type="button" data-i18n="link_support">Support</button>
@@ -165,53 +166,217 @@
         <div class="view-pane" id="view-templates">
           <div class="page-header">
             <div>
-              <h1 data-i18n="tpl_title">Setup Templates &amp; Custom Profiles</h1>
-              <p data-i18n="tpl_subtitle">Apply built-in First-Time Setup &amp; Gaming templates, create your own reusable profiles, or import templates from velt.hu.</p>
+              <h1 data-i18n="tpl_title">Template Studio &amp; Community</h1>
+              <p data-i18n="tpl_subtitle">Build complete Windows setup templates (apps, tweaks, debloat, DNS, system actions, commands) or browse &amp; run community profiles from velt.hu.</p>
             </div>
             <div class="flex-row">
-              <button type="button" class="btn btn-sm" id="btn-tpl-import" data-i18n="btn_import_template">Import Template JSON</button>
+              <div class="tpl-mode-tabs">
+                <button type="button" class="tpl-mode-tab active" id="tpl-mode-browse">
+                  <span data-i18n="tpl_tab_browse">Saved &amp; Community</span>
+                  <span class="tpl-mode-badge" id="tpl-browse-count">0</span>
+                </button>
+                <button type="button" class="tpl-mode-tab" id="tpl-mode-builder">
+                  <span data-i18n="tpl_tab_builder">+ Template Builder</span>
+                </button>
+              </div>
+              <button type="button" class="btn btn-sm" id="btn-tpl-import" data-i18n="btn_import_template">Import JSON</button>
+              <button type="button" class="btn btn-sm" id="btn-tpl-open-web" data-i18n="btn_open_tpl_web">velt.hu/template ↗</button>
             </div>
           </div>
 
-          <div class="grid-2">
-            <!-- LEFT: BUILDER -->
+          <!-- SUB-VIEW A: SAVED, BUILT-IN & LIVE COMMUNITY TEMPLATES -->
+          <div class="tpl-subview active" id="tpl-view-browse">
             <div class="panel">
-              <div class="panel-title" data-i18n="tpl_new_title">Create / Edit Custom Template</div>
-              <div class="flex-col">
-                <label class="panel-desc" data-i18n="tpl_name_lbl">Template Name</label>
-                <input type="text" class="input" id="tpl-name-input" placeholder="e.g. My Gaming &amp; Streaming Setup" />
-
-                <div class="panel-row">
-                  <label class="panel-desc" data-i18n="tpl_apps_lbl">Included Apps</label>
-                  <span class="chip" id="tpl-sel-chip">0</span>
+              <div class="panel-row">
+                <div class="game-filters" id="tpl-feed-filters">
+                  <button type="button" class="game-filter-btn active" data-tpl-flt="all" data-i18n="flt_all">All</button>
+                  <button type="button" class="game-filter-btn" data-tpl-flt="custom" data-i18n="tpl_flt_saved">Saved</button>
+                  <button type="button" class="game-filter-btn" data-tpl-flt="community" data-i18n="tpl_flt_community">Community (velt.hu)</button>
+                  <button type="button" class="game-filter-btn" data-tpl-flt="builtin" data-i18n="tpl_flt_builtin">Official</button>
+                  <button type="button" class="game-filter-btn" data-tpl-flt="apps" data-i18n="tpl_flt_apps">Apps</button>
+                  <button type="button" class="game-filter-btn" data-tpl-flt="tweaks" data-i18n="tpl_flt_tweaks">Tweaks</button>
+                  <button type="button" class="game-filter-btn" data-tpl-flt="system" data-i18n="tpl_flt_sys">Debloat / System</button>
+                  <button type="button" class="game-filter-btn" data-tpl-flt="commands" data-i18n="tpl_flt_cmds">Commands</button>
                 </div>
-                <div class="tpl-app-picker" id="tpl-app-picker"></div>
-
-                <label class="panel-desc" data-i18n="tpl_tweaks_lbl">Included Tweaks</label>
-                <div class="flex-col">
-                  <label class="tray-toggle"><input type="checkbox" id="tpl-tw-power" /><span data-i18n="tpl_tw_power">Ultimate Performance Power Plan</span></label>
-                  <label class="tray-toggle"><input type="checkbox" id="tpl-tw-sticky" /><span data-i18n="tpl_tw_sticky">Disable 5x Shift Sticky Keys</span></label>
-                  <label class="tray-toggle"><input type="checkbox" id="tpl-tw-ads" /><span data-i18n="tpl_tw_ads">Disable Windows Ads &amp; Suggestions</span></label>
-                  <label class="tray-toggle"><input type="checkbox" id="tpl-tw-tele" /><span data-i18n="tpl_tw_tele">Disable Telemetry</span></label>
-                </div>
-
                 <div class="flex-row">
-                  <button type="button" class="btn btn-primary spacer" id="btn-tpl-save" data-i18n="btn_save_template">Save Template</button>
+                  <input type="text" class="input" id="tpl-feed-search" placeholder="Search templates or @author..." />
+                  <button type="button" class="btn btn-sm" id="btn-tpl-refresh-comm" data-i18n="btn_refresh">Refresh</button>
+                </div>
+              </div>
+              <div class="auth-gate-banner hidden" id="tpl-auth-gate">
+                <div class="flex-col">
+                  <strong data-i18n="tpl_auth_gate_title">Sign in with GitHub to access Community Templates</strong>
+                  <span class="panel-desc" data-i18n="tpl_auth_gate_desc">Sign in to browse, run, and publish community templates directly from Velt.</span>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-tpl-gate-login" data-i18n="btn_gh_signin_full">Sign in with GitHub</button>
+              </div>
+              <div class="panel-desc hidden" id="tpl-comm-status"></div>
+              <div class="tpl-feed-grid" id="tpl-feed-grid"></div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW B: 4-STEP MODULAR BUILDER + LIVE SUMMARY -->
+          <div class="tpl-subview" id="tpl-view-builder">
+            <div class="tpl-studio-grid">
+              <!-- LEFT: 4-STEP BUILDER -->
+              <div class="panel">
+                <div class="cloud-edit-banner hidden" id="tpl-cloud-edit-banner">
+                  <span id="tpl-cloud-edit-label">Editing Cloud Template</span>
+                  <button type="button" class="btn btn-sm" id="btn-tpl-cancel-cloud-edit" data-i18n="btn_cancel">Cancel</button>
+                </div>
+                <div class="panel-row">
+                  <div class="panel-title" data-i18n="tpl_new_title">Build Your Custom Template</div>
                   <button type="button" class="btn btn-sm" id="btn-tpl-reset" data-i18n="btn_clear">Clear</button>
                 </div>
-              </div>
-            </div>
 
-            <!-- RIGHT: BUILT-IN + SAVED CUSTOM TEMPLATES -->
-            <div class="flex-col">
-              <div class="panel">
-                <div class="panel-title" data-i18n="tpl_builtin_title">Built-in Templates</div>
-                <div class="flex-col" id="tpl-builtin-list"></div>
+                <div class="tpl-step-tabs" id="tpl-step-tabs">
+                  <button type="button" class="tpl-step-tab active" data-tpl-step="info"><span data-i18n="tpl_step_info">1. Basics</span></button>
+                  <button type="button" class="tpl-step-tab" data-tpl-step="apps"><span data-i18n="tpl_step_apps">2. Apps</span> <span class="tpl-step-cnt" id="tpl-cnt-apps">0</span></button>
+                  <button type="button" class="tpl-step-tab" data-tpl-step="sys"><span data-i18n="tpl_step_sys">3. Tweaks &amp; Sys</span> <span class="tpl-step-cnt" id="tpl-cnt-sys">0</span></button>
+                  <button type="button" class="tpl-step-tab" data-tpl-step="cmds"><span data-i18n="tpl_step_cmds">4. Commands</span> <span class="tpl-step-cnt" id="tpl-cnt-cmds">0</span></button>
+                </div>
+
+                <!-- STEP 1: BASICS & QUICK STARTERS -->
+                <div class="tpl-step-pane active" id="tpl-pane-info">
+                  <div class="flex-col">
+                    <label class="panel-desc" for="tpl-name-input" data-i18n="tpl_name_lbl">Template Name *</label>
+                    <input type="text" class="input" id="tpl-name-input" maxlength="60" placeholder="e.g. Clean Gaming PC 2026" />
+
+                    <label class="panel-desc" for="tpl-desc-input" data-i18n="tpl_desc_lbl">Short Description (optional)</label>
+                    <input type="text" class="input" id="tpl-desc-input" maxlength="160" placeholder="e.g. Essential apps, ad-blocking tweaks, debloat &amp; Cloudflare DNS" />
+
+                    <label class="panel-desc" data-i18n="tpl_starters_lbl">Quick Starter Preset (1-click fill):</label>
+                    <div class="game-filters" id="tpl-starters">
+                      <button type="button" class="game-filter-btn" data-starter="empty" data-i18n="tpl_st_empty">Blank</button>
+                      <button type="button" class="game-filter-btn" data-starter="essentials" data-i18n="tpl_st_essentials">First-Time Setup</button>
+                      <button type="button" class="game-filter-btn" data-starter="gamer" data-i18n="tpl_st_gamer">Gaming PC</button>
+                      <button type="button" class="game-filter-btn" data-starter="debloat" data-i18n="tpl_st_debloat">Debloat &amp; Tweaks Only</button>
+                      <button type="button" class="game-filter-btn" data-starter="dev" data-i18n="tpl_st_dev">Developer</button>
+                    </div>
+                    <div class="panel-desc" data-i18n="tpl_any_combo_hint">Apps and commands are both optional — build tweak-only, debloat-only, DNS, or full mixed profiles!</div>
+                  </div>
+                </div>
+
+                <!-- STEP 2: APPS + CUSTOM WINGET ID -->
+                <div class="tpl-step-pane" id="tpl-pane-apps">
+                  <div class="panel-row">
+                    <input type="text" class="input spacer" id="tpl-app-search" placeholder="Filter apps..." />
+                    <div class="game-filters" id="tpl-app-cats">
+                      <button type="button" class="game-filter-btn active" data-tcat="all" data-i18n="flt_all">All</button>
+                      <button type="button" class="game-filter-btn" data-tcat="browser">Browser</button>
+                      <button type="button" class="game-filter-btn" data-tcat="gaming">Gaming</button>
+                      <button type="button" class="game-filter-btn" data-tcat="media">Media</button>
+                      <button type="button" class="game-filter-btn" data-tcat="utility">Utility</button>
+                      <button type="button" class="game-filter-btn" data-tcat="dev">Dev</button>
+                    </div>
+                  </div>
+                  <div class="tpl-app-picker" id="tpl-app-picker"></div>
+                  <div class="tpl-group-box">
+                    <div class="tpl-group-title" data-i18n="tpl_custom_winget_lbl">Add Custom Winget Package ID</div>
+                    <div class="flex-row">
+                      <input type="text" class="input spacer" id="tpl-custom-winget-input" placeholder="e.g. BlenderFoundation.Blender" />
+                      <button type="button" class="btn btn-sm" id="btn-tpl-add-winget" data-i18n="btn_add_short">+ Add</button>
+                    </div>
+                    <div class="flex-row" id="tpl-custom-winget-chips"></div>
+                  </div>
+                </div>
+
+                <!-- STEP 3: TWEAKS, BLOATWARE, SYSTEM & DNS -->
+                <div class="tpl-step-pane" id="tpl-pane-sys">
+                  <div class="tpl-group-box">
+                    <div class="tpl-group-title" data-i18n="tpl_grp_tweaks">Windows Tweaks (Reversible)</div>
+                    <div class="tpl-check-grid">
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-tweak="power" /><span data-i18n="tpl_tw_power">Ultimate Performance Power Plan</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-tweak="sticky" /><span data-i18n="tpl_tw_sticky">Disable 5x Shift Sticky Keys</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-tweak="ads" /><span data-i18n="tpl_tw_ads">Disable Windows Ads &amp; Suggestions</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-tweak="tele" /><span data-i18n="tpl_tw_tele">Disable Telemetry</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-tweak="devmode" /><span data-i18n="tpl_tw_devmode">Enable Windows Developer Mode</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-tweak="wu_pause_7" /><span data-i18n="tpl_tw_wu7">Pause Windows Update (7 days)</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-tweak="wu_block_drivers" /><span data-i18n="tpl_tw_wudrv">Block Automatic Driver Updates</span></label>
+                    </div>
+                  </div>
+
+                  <div class="tpl-group-box">
+                    <div class="tpl-group-title" data-i18n="tpl_grp_bloat">Windows Bloatware Removal</div>
+                    <div class="tpl-check-grid">
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-bloat="bing" /><span>Bing News &amp; Weather</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-bloat="clipchamp" /><span>Clipchamp</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-bloat="solitaire" /><span>Microsoft Solitaire</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-bloat="teams" /><span>Microsoft Teams</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-bloat="feedback" /><span>Feedback Hub &amp; Tips</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-bloat="cortana" /><span>Cortana &amp; Copilot</span></label>
+                    </div>
+                  </div>
+
+                  <div class="tpl-group-box">
+                    <div class="tpl-group-title" data-i18n="tpl_grp_sys">System Actions, Runtimes &amp; DNS</div>
+                    <div class="tpl-check-grid">
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-sys="restore_point" /><span data-i18n="tpl_sys_rp">Create System Restore Point</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-sys="clean_temp" /><span data-i18n="tpl_sys_temp">Clean Temp Folders</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-sys="flush_dns" /><span data-i18n="tpl_sys_flushdns">Flush DNS Cache</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-sys="empty_bin" /><span data-i18n="tpl_sys_bin">Empty Recycle Bin</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-sys="vcredist" /><span>Visual C++ Redist (x64 &amp; x86)</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-sys="dotnet8" /><span>.NET 8 Desktop Runtime</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-sys="directx" /><span>DirectX Runtime</span></label>
+                      <label class="tray-toggle"><input type="checkbox" data-tpl-sys="upgrade_all" /><span data-i18n="tpl_sys_upgall">Upgrade All Apps (winget)</span></label>
+                    </div>
+                    <div class="flex-col">
+                      <label class="panel-desc" for="tpl-dns-select" data-i18n="tpl_dns_lbl">DNS Server Preset (optional)</label>
+                      <select class="select" id="tpl-dns-select">
+                        <option value="" data-i18n="tpl_dns_none">No DNS change</option>
+                        <option value="cloudflare">Cloudflare (1.1.1.1 / 1.0.0.1)</option>
+                        <option value="google">Google (8.8.8.8 / 8.8.4.4)</option>
+                        <option value="auto" data-i18n="tpl_dns_dhcp">Automatic (DHCP)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- STEP 4: OPTIONAL CUSTOM COMMANDS -->
+                <div class="tpl-step-pane" id="tpl-pane-cmds">
+                  <div class="tpl-group-box">
+                    <div class="tpl-group-title" data-i18n="tpl_grp_cmds">Custom PowerShell / CMD Commands (optional)</div>
+                    <div class="panel-desc" data-i18n="tpl_cmds_hint">Add custom commands to run after the modules above (e.g. spicetify, git config, etc.).</div>
+                    <div class="flex-row">
+                      <select class="select" id="tpl-cmd-shell">
+                        <option value="powershell">PowerShell</option>
+                        <option value="cmd">CMD</option>
+                      </select>
+                      <input type="text" class="input spacer" id="tpl-cmd-input" placeholder="e.g. spicetify.exe update" />
+                      <button type="button" class="btn btn-sm" id="btn-tpl-add-cmd" data-i18n="btn_add_short">+ Add</button>
+                    </div>
+                    <div class="flex-col" id="tpl-cmd-list"></div>
+                  </div>
+                </div>
               </div>
 
-              <div class="panel">
-                <div class="panel-title" data-i18n="tpl_custom_title">Your Custom Templates</div>
-                <div class="flex-col" id="tpl-custom-list"></div>
+              <!-- RIGHT: LIVE SUMMARY & ACTIONS -->
+              <div class="panel tpl-summary-card">
+                <div class="panel-row">
+                  <div class="panel-title" data-i18n="tpl_sum_title">Template Summary</div>
+                  <span class="chip" id="tpl-sum-total">0</span>
+                </div>
+
+                <div class="tpl-group-box">
+                  <div class="tpl-sum-row"><span data-i18n="tpl_sum_apps">Apps (Winget)</span><strong id="tpl-sum-apps">0</strong></div>
+                  <div class="tpl-sum-row"><span data-i18n="tpl_sum_tweaks">Windows Tweaks</span><strong id="tpl-sum-tweaks">0</strong></div>
+                  <div class="tpl-sum-row"><span data-i18n="tpl_sum_bloat">Bloatware Removal</span><strong id="tpl-sum-bloat">0</strong></div>
+                  <div class="tpl-sum-row"><span data-i18n="tpl_sum_sys">System &amp; DNS</span><strong id="tpl-sum-sys">0</strong></div>
+                  <div class="tpl-sum-row"><span data-i18n="tpl_sum_cmds">Custom Commands</span><strong id="tpl-sum-cmds">0</strong></div>
+                </div>
+
+                <div class="panel-desc hidden" id="tpl-builder-msg"></div>
+
+                <div class="flex-col">
+                  <button type="button" class="btn btn-primary full-w" id="btn-tpl-run-now" data-i18n="btn_run_template">Run Template Now</button>
+                  <button type="button" class="btn full-w" id="btn-tpl-save" data-i18n="btn_save_template">Save Template Locally</button>
+                  <div class="flex-row">
+                    <button type="button" class="btn btn-sm spacer" id="btn-tpl-export-json" data-i18n="btn_export_template">Export JSON</button>
+                    <button type="button" class="btn btn-sm spacer" id="btn-tpl-export-ps1" data-i18n="btn_export_ps1">Export PS1</button>
+                  </div>
+                </div>
+
+                <div class="tpl-cloud-box" id="tpl-cloud-actions"></div>
               </div>
             </div>
           </div>
@@ -644,6 +809,185 @@
             </div>
           </div>
         </div>
+        <!-- TAB: SETTINGS -->
+        <div class="view-pane" id="view-settings">
+          <div class="page-header">
+            <div>
+              <h1 data-i18n="set_title">Settings &amp; Appearance</h1>
+              <p data-i18n="set_subtitle">Customize Velt themes, pick any custom accent color, and configure app behavior.</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-set-reset-all" data-i18n="set_reset_appearance">Reset Appearance</button>
+          </div>
+
+          <!-- THEMES -->
+          <div class="panel">
+            <div>
+              <div class="panel-title" data-i18n="set_themes_title">Themes</div>
+              <div class="panel-desc" data-i18n="set_themes_desc">Switch instantly between curated dark, OLED, color-tinted, and light themes.</div>
+            </div>
+            <div class="theme-grid" id="theme-grid">
+              <button type="button" class="theme-card active" data-theme-pick="dark">
+                <div class="theme-swatch sw-dark"><span class="sw-bar"></span><span class="sw-card"></span><span class="sw-dot"></span></div>
+                <div class="theme-card-name" data-i18n="th_dark">Velt Dark</div>
+                <div class="theme-card-desc" data-i18n="th_dark_desc">Balanced slate dark</div>
+              </button>
+              <button type="button" class="theme-card" data-theme-pick="oled">
+                <div class="theme-swatch sw-oled"><span class="sw-bar"></span><span class="sw-card"></span><span class="sw-dot"></span></div>
+                <div class="theme-card-name" data-i18n="th_oled">OLED Pitch Black</div>
+                <div class="theme-card-desc" data-i18n="th_oled_desc">Pure black contrast</div>
+              </button>
+              <button type="button" class="theme-card" data-theme-pick="midnight">
+                <div class="theme-swatch sw-midnight"><span class="sw-bar"></span><span class="sw-card"></span><span class="sw-dot"></span></div>
+                <div class="theme-card-name" data-i18n="th_midnight">Midnight Navy</div>
+                <div class="theme-card-desc" data-i18n="th_midnight_desc">Deep ocean blue</div>
+              </button>
+              <button type="button" class="theme-card" data-theme-pick="nord">
+                <div class="theme-swatch sw-nord"><span class="sw-bar"></span><span class="sw-card"></span><span class="sw-dot"></span></div>
+                <div class="theme-card-name" data-i18n="th_nord">Nordic Frost</div>
+                <div class="theme-card-desc" data-i18n="th_nord_desc">Cool arctic slate</div>
+              </button>
+              <button type="button" class="theme-card" data-theme-pick="dracula">
+                <div class="theme-swatch sw-dracula"><span class="sw-bar"></span><span class="sw-card"></span><span class="sw-dot"></span></div>
+                <div class="theme-card-name" data-i18n="th_dracula">Cyber Violet</div>
+                <div class="theme-card-desc" data-i18n="th_dracula_desc">Rich dark amethyst</div>
+              </button>
+              <button type="button" class="theme-card" data-theme-pick="carbon">
+                <div class="theme-swatch sw-carbon"><span class="sw-bar"></span><span class="sw-card"></span><span class="sw-dot"></span></div>
+                <div class="theme-card-name" data-i18n="th_carbon">Carbon Warm</div>
+                <div class="theme-card-desc" data-i18n="th_carbon_desc">Warm matte charcoal</div>
+              </button>
+              <button type="button" class="theme-card" data-theme-pick="light">
+                <div class="theme-swatch sw-light"><span class="sw-bar"></span><span class="sw-card"></span><span class="sw-dot"></span></div>
+                <div class="theme-card-name" data-i18n="th_light">Clean Light</div>
+                <div class="theme-card-desc" data-i18n="th_light_desc">Crisp daylight mode</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- ACCENT COLOR + CUSTOM PICKER -->
+          <div class="panel">
+            <div>
+              <div class="panel-title" data-i18n="set_accent_title">Accent Color</div>
+              <div class="panel-desc" data-i18n="set_accent_desc">Pick a preset accent or choose any custom hex color for buttons and highlights.</div>
+            </div>
+
+            <div class="accent-swatches" id="accent-dots">
+              <button type="button" class="accent-pill active" data-c="emerald"><span class="accent-dot-lg" data-c="emerald"></span><span>Emerald</span></button>
+              <button type="button" class="accent-pill" data-c="gold"><span class="accent-dot-lg" data-c="gold"></span><span>Gold</span></button>
+              <button type="button" class="accent-pill" data-c="blue"><span class="accent-dot-lg" data-c="blue"></span><span>Blue</span></button>
+              <button type="button" class="accent-pill" data-c="purple"><span class="accent-dot-lg" data-c="purple"></span><span>Purple</span></button>
+              <button type="button" class="accent-pill" data-c="red"><span class="accent-dot-lg" data-c="red"></span><span>Red</span></button>
+              <button type="button" class="accent-pill" data-c="cyan"><span class="accent-dot-lg" data-c="cyan"></span><span>Cyan</span></button>
+              <button type="button" class="accent-pill" data-c="orange"><span class="accent-dot-lg" data-c="orange"></span><span>Orange</span></button>
+              <button type="button" class="accent-pill" data-c="pink"><span class="accent-dot-lg" data-c="pink"></span><span>Pink</span></button>
+            </div>
+
+            <div class="custom-color-bar">
+              <label class="custom-color-label" for="set-custom-color">
+                <span data-i18n="set_custom_color">Custom Color</span>
+              </label>
+              <input type="color" class="color-picker-input" id="set-custom-color" value="#3fb950" />
+              <input type="text" class="input hex-input" id="set-custom-hex" maxlength="7" value="#3fb950" placeholder="#3fb950" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-set-custom-apply" data-i18n="btn_apply">Apply</button>
+              <span class="chip" id="set-accent-preview">Preview</span>
+            </div>
+          </div>
+
+          <!-- LANGUAGE & BEHAVIOR -->
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-title" data-i18n="set_general_title">Language &amp; Behavior</div>
+              <div class="panel-row">
+                <span class="panel-desc" data-i18n="set_lang_lbl">Interface Language</span>
+                <div class="lang-switch set-lang-switch">
+                  <button class="lang-btn active" id="set-lang-en" type="button">English</button>
+                  <button class="lang-btn" id="set-lang-hu" type="button">Magyar</button>
+                </div>
+              </div>
+              <label class="tray-toggle">
+                <input type="checkbox" id="cb-tray-minimize" />
+                <span data-i18n="tray_minimize">Minimize to Tray on close</span>
+              </label>
+              <label class="tray-toggle">
+                <input type="checkbox" id="cb-notifications" />
+                <span data-i18n="set_notifications">Windows Toast Notifications on finished tasks</span>
+              </label>
+            </div>
+
+            <div class="panel">
+              <div class="panel-title" data-i18n="set_account_title">GitHub Account</div>
+              <div class="panel-desc" data-i18n="set_account_desc">Sign in to access Community Templates, publish your own profiles, and unlock Admin tools if you are the repo owner.</div>
+              <div class="panel-row" id="set-account-box">
+                <span class="chip" id="set-account-status" data-i18n="auth_signed_out">Not signed in</span>
+                <div class="flex-row">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-set-login" data-i18n="btn_gh_signin_full">Sign in with GitHub</button>
+                  <button type="button" class="btn btn-danger btn-sm hidden" id="btn-set-logout" data-i18n="btn_gh_signout">Sign out</button>
+                </div>
+              </div>
+              <div class="panel-title" data-i18n="set_about_title">Updates &amp; Diagnostics</div>
+              <div class="panel-row">
+                <span class="panel-desc" data-i18n="set_ver_lbl">Installed Version</span>
+                <span class="chip" id="set-app-ver">v--</span>
+              </div>
+              <div class="flex-row">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-set-check-update" data-i18n="set_check_update">Check for Updates</button>
+                <button type="button" class="btn btn-sm" id="btn-set-open-changelog" data-i18n="nav_changelog">Changelog</button>
+              </div>
+              <div class="flex-row">
+                <button type="button" class="btn btn-sm" id="btn-set-open-logs" data-i18n="btn_open_logs">Open Log Folder</button>
+                <button type="button" class="btn btn-sm" id="btn-set-copy-diag" data-i18n="btn_copy_diag">Copy Diagnostics</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- TAB: ADMIN PANEL (REPO OWNER ONLY) -->
+        <div class="view-pane" id="view-admin">
+          <div class="page-header">
+            <div>
+              <h1 data-i18n="adm_title">Admin Panel — Template Moderation</h1>
+              <p data-i18n="adm_subtitle">Manage Velt Official templates and moderate or edit any community-submitted template.</p>
+            </div>
+            <div class="flex-row">
+              <span class="chip" id="adm-worker-chip">Worker: ...</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-adm-new-official" data-i18n="adm_btn_new_official">+ New Official Template</button>
+              <button type="button" class="btn btn-sm" id="btn-adm-refresh" data-i18n="btn_refresh">Refresh</button>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="adm_stat_comm">Community Templates</div>
+              <div class="stat-val" id="adm-stat-comm">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="adm_stat_official">Velt Official Templates</div>
+              <div class="stat-val" id="adm-stat-official">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="adm_stat_owner">Repo Owner</div>
+              <div class="stat-val" id="adm-stat-owner">@--</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-row">
+              <div class="tpl-mode-tabs">
+                <button type="button" class="tpl-mode-tab active" id="adm-subtab-community">
+                  <span data-i18n="adm_tab_community">Community Moderation</span>
+                </button>
+                <button type="button" class="tpl-mode-tab" id="adm-subtab-official">
+                  <span data-i18n="adm_tab_official">Velt Official Manager</span>
+                </button>
+              </div>
+              <div class="flex-row">
+                <input type="text" class="input" id="adm-search" placeholder="Filter by title or @author..." />
+                <button type="button" class="btn btn-danger btn-sm hidden" id="btn-adm-reset-official" data-i18n="adm_btn_reset_official">Reset Official Defaults</button>
+              </div>
+            </div>
+            <div class="panel-desc hidden" id="adm-status-msg"></div>
+            <div class="tpl-feed-grid" id="adm-list-grid"></div>
+          </div>
+        </div>
       </div>
 
       <!-- LIVE CONSOLE + TASK QUEUE + LOGS/DIAGNOSTICS -->
@@ -711,21 +1055,35 @@
 
   <!-- AUTO-UPDATE MODAL -->
   <div class="modal-overlay" id="update-overlay">
-    <div class="modal-card">
-      <h2 data-i18n="upd_title">Update Available</h2>
-      <p class="panel-desc" data-i18n="upd_desc">Verified with SHA256 before launching.</p>
-      <div class="flex-row">
-        <span class="chip" id="upd-old-ver">--</span>
-        <span>→</span>
-        <span class="chip" id="upd-new-ver">--</span>
+    <div class="modal-card upd-modal-card">
+      <div class="upd-head">
+        <div>
+          <h2 data-i18n="upd_title">Update Available</h2>
+          <p class="panel-desc" data-i18n="upd_desc">Verified with SHA256 before launching.</p>
+        </div>
+        <button type="button" class="win-btn" id="btn-upd-close" title="Later">✕</button>
       </div>
-      <div class="list-box hidden" id="upd-notes"></div>
+      <div class="upd-ver-bar">
+        <div class="flex-row">
+          <span class="chip" id="upd-old-ver">--</span>
+          <span class="upd-arrow">→</span>
+          <span class="chip upd-new-chip" id="upd-new-ver">--</span>
+        </div>
+        <span class="list-sub" id="upd-release-title"></span>
+      </div>
+      <div class="upd-notes-wrap hidden" id="upd-notes-wrap">
+        <div class="upd-notes-label" data-i18n="upd_whats_new">What's New</div>
+        <div class="upd-notes-box cl-md" id="upd-notes"></div>
+      </div>
       <div class="flex-col hidden" id="upd-prog-wrap">
         <div class="upd-prog-bar"><div class="upd-prog-fill" id="upd-prog-fill"></div></div>
         <div class="panel-desc" id="upd-prog-text">--</div>
       </div>
-      <div class="panel-desc hidden" id="upd-err"></div>
-      <button type="button" class="btn btn-primary full-w" id="btn-install-update" data-i18n="upd_btn">Download &amp; Install Update</button>
+      <div class="panel-desc hidden log-stderr" id="upd-err"></div>
+      <div class="flex-row">
+        <button type="button" class="btn btn-sm" id="btn-upd-later" data-i18n="upd_later">Later</button>
+        <button type="button" class="btn btn-primary spacer" id="btn-install-update" data-i18n="upd_btn">Download &amp; Install Update</button>
+      </div>
     </div>
   </div>
 

@@ -1,8 +1,9 @@
-# Velt v2.2.0
+# Velt v2.3.0
 
 A lightweight, modular, open-source Windows 10/11 desktop utility for fresh PC setup, package management, reversible tweaks, game launching, and system/network diagnostics.
 
 - **Website:** [velt.hu](https://velt.hu)
+- **Discord:** [dc.velt.hu](https://dc.velt.hu)
 - **GitHub:** [github.com/dopontmy/Velt](https://github.com/dopontmy/Velt)
 - **Latest Download:** [Velt-Setup.exe (Releases)](https://github.com/dopontmy/Velt/releases/latest)
 
@@ -49,7 +50,7 @@ A lightweight, modular, open-source Windows 10/11 desktop utility for fresh PC s
 
 ### 8. Interface, Reliability & Security
 - **Command Palette (`Ctrl+K`):** Quickly search and trigger any tab, action, curated app, or game from the keyboard.
-- **Themes, Accents & Languages:** Light and Dark themes, 5 accent colors (Emerald, Gold, Blue, Purple, Red), and external JSON localization (`EN` / `HU`).
+- **Settings, 7 Themes & Custom Accent Colors:** Dedicated **Settings** tab with 7 themes (Velt Dark, OLED Pitch Black, Midnight Navy, Nordic Frost, Cyber Violet, Carbon Warm, Clean Light), 8 accent presets, custom hex color picker with auto-contrast, and external JSON localization (`EN` / `HU`).
 - **System Tray & Toast Notifications:** Optional minimize-to-tray with a quick menu (Temp clean, Updates, Favorite games) and Windows toast notifications on completed tasks.
 - **Visual Task Queue & Persistent Logs:** Queues commands cleanly while tasks are running, logs all output to `velt.log`, and provides a one-click **Copy Diagnostics** report.
 - **Fail-Closed SHA256 Auto-Updater:** Verifies `Velt-Setup.exe.sha256` from GitHub Releases before launching any update installer, with zero embedded tokens.

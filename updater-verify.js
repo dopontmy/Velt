@@ -49,7 +49,9 @@ function parseHashEntry(text) {
 function parseHash(text, expectedFileName = null) {
   const entry = parseHashEntry(text);
   if (!entry) return null;
-  if (expectedFileName && entry.fileName) {
+  if (expectedFileName) {
+    // V17: Fail-closed — when expectedFileName is specified, the checksum file MUST include the matching filename!
+    if (!entry.fileName) return null;
     const actualBase = path.basename(entry.fileName).toLowerCase();
     const expectedBase = path.basename(String(expectedFileName)).toLowerCase();
     if (actualBase !== expectedBase) return null;

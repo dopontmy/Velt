@@ -21,10 +21,33 @@ const {
   isValidNetworkHost,
   sanitizeGameMetaPatch,
   validateCustomGamePayload,
-  validateSettingsPatch
+  validateSettingsPatch,
+  validateCleanupSchedule
 } = require('../lib/core-utils');
 const { parseHash, isAllowedGithubUrl } = require('../updater-verify');
 const { filterSafeRelaunchArgs } = require('../admin-helper');
+const { saveJsonAtomic, loadJsonSafe } = require('../lib/storage-atomic');
+const {
+  stripDangerousUnicode,
+  sanitizeCommunityAuthor,
+  resolveAuthoritativeTemplateSource,
+  prepareTemplateCommandExecution,
+  buildLinuxSpicetifyPermCmd,
+  verifyDownloadHash,
+  buildDownloadConfirmDetail,
+  parseAndValidateImportJson,
+  canPersistTokenSafely,
+  isSensitiveSystemBinary,
+  maskSensitiveLogText,
+  fetchWithLimits,
+  summarizeBatchResults,
+  isLegacyUnsafeScheduleTask,
+  formatPlatformTemplatePreview,
+  runOAuthPollStep,
+  verifyInstallerBinaryVersion
+} = require('../lib/security-helpers');
+const { verifyReleaseAssetsDir } = require('../tools/verify-release-assets');
+
 
 test('compareVersions handles semver & v-prefixes', () => {
   assert.equal(compareVersions('2.5.0', '2.4.1'), 1);
@@ -224,4 +247,280 @@ test('IPC payload validators enforce strict allowlists (K12)', () => {
   assert.equal(validateCustomGamePayload({ name: 'Bad', exePath: 'C:\\game\\script.bat', args: '' }, 'win32', mockFs).ok, false);
   assert.equal(validateCustomGamePayload({ name: 'Bad', exePath: 'C:\\game\\missing.exe', args: '' }, 'win32', mockFs).ok, false);
   assert.equal(validateCustomGamePayload({ name: 'Bad', exePath: 'C:\\game\\dir', args: '' }, 'win32', mockFs).ok, false);
+});
+
+
+test('validateCleanupSchedule strictly enforces >= 4 hours minimum & valid ranges', () => {
+  // Blocked: anything under 4 hours or invalid types
+  assert.equal(validateCleanupSchedule({ value: 3, unit: 'hours' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: 1, unit: 'hours' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: 0, unit: 'hours' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: -4, unit: 'hours' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: 3.9, unit: 'hours' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: '2', unit: 'hours' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: 60, unit: 'minutes' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: 0, unit: 'days' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: 91, unit: 'days' }).ok, false);
+  assert.equal(validateCleanupSchedule({ value: 25, unit: 'hours' }).ok, false);
+  assert.equal(validateCleanupSchedule(null).ok, false);
+
+  // Allowed: 4h..23h, exact 24h multiples, and 1d..90d
+  const r4 = validateCleanupSchedule({ value: 4, unit: 'hours', includeRecycleBin: false });
+  assert.equal(r4.ok, true);
+  assert.deepEqual(r4.schedule, { value: 4, unit: 'hours', totalHours: 4, includeRecycleBin: false });
+
+  const r12 = validateCleanupSchedule({ value: '12', unit: 'hours', includeRecycleBin: true });
+  assert.equal(r12.ok, true);
+  assert.deepEqual(r12.schedule, { value: 12, unit: 'hours', totalHours: 12, includeRecycleBin: true });
+
+  const r24 = validateCleanupSchedule({ value: 24, unit: 'hours' });
+  assert.equal(r24.ok, true);
+  assert.deepEqual(r24.schedule, { value: 1, unit: 'days', totalHours: 24, includeRecycleBin: false });
+
+  const r7d = validateCleanupSchedule({ value: 7, unit: 'days' });
+  assert.equal(r7d.ok, true);
+  assert.deepEqual(r7d.schedule, { value: 7, unit: 'days', totalHours: 168, includeRecycleBin: false });
+});
+
+
+test('V1: resolveAuthoritativeTemplateSource blocks spoofed official/local flags & detects clone laundering', () => {
+  const official = [{ id: 'official_1', name: 'Off', apps: ['Valve.Steam'], tweaks: {}, bloatware: [], systemActions: [], dns: '', commands: [] }];
+  const local = [
+    { id: 'local_own', name: 'Own', source: 'local', apps: [], commands: [{ shell: 'powershell', cmd: 'echo ok' }] },
+    { id: 'local_clone', name: 'Clone', source: 'local', originSource: 'community', originAuthor: 'mallory', apps: [], commands: [{ shell: 'powershell', cmd: 'echo hi' }] }
+  ];
+  const regs = { officialList: official, localList: local, communityList: [] };
+
+  // Spoofed official flag on unknown ID -> untrusted
+  const spoof1 = resolveAuthoritativeTemplateSource({ id: 'fake_id', official: true, source: 'official', commands: [{ shell: 'powershell', cmd: 'calc' }] }, regs);
+  assert.equal(spoof1.trusted, false);
+  assert.equal(spoof1.source, 'community');
+
+  // Official ID with tampered commands -> untrusted
+  const spoof2 = resolveAuthoritativeTemplateSource({ id: 'official_1', official: true, apps: ['Valve.Steam'], commands: [{ shell: 'powershell', cmd: 'calc' }] }, regs);
+  assert.equal(spoof2.trusted, false);
+  assert.equal(spoof2.tampered, true);
+
+  // Genuine unmodified official -> trusted
+  const realOff = resolveAuthoritativeTemplateSource({ id: 'official_1', apps: ['Valve.Steam'], tweaks: {}, bloatware: [], systemActions: [], dns: '', commands: [] }, regs);
+  assert.equal(realOff.trusted, true);
+  assert.equal(realOff.source, 'official');
+
+  // Cloned community template saved locally -> stays untrusted!
+  const cloneRes = resolveAuthoritativeTemplateSource({ id: 'local_clone', commands: [{ shell: 'powershell', cmd: 'echo hi' }] }, regs);
+  assert.equal(cloneRes.trusted, false);
+  assert.equal(cloneRes.cloned, true);
+
+  // Own local template -> trusted
+  const ownRes = resolveAuthoritativeTemplateSource({ id: 'local_own', commands: [{ shell: 'powershell', cmd: 'echo ok' }] }, regs);
+  assert.equal(ownRes.trusted, true);
+  assert.equal(ownRes.source, 'local');
+});
+
+test('V2: prepareTemplateCommandExecution blocks shell mismatch & prevents cmd PowerShell expansion', () => {
+  assert.equal(prepareTemplateCommandExecution({ shell: 'powershell', cmd: 'echo hi' }, 'linux').ok, false);
+  assert.equal(prepareTemplateCommandExecution({ shell: 'bash', cmd: 'echo hi' }, 'win32').ok, false);
+
+  const cmdPrep = prepareTemplateCommandExecution({ shell: 'cmd', cmd: 'echo "$(calc)" & whoami' }, 'win32');
+  assert.equal(cmdPrep.ok, true);
+  assert.equal(cmdPrep.mode, 'argv');
+  assert.deepEqual(cmdPrep.args, ['/d', '/s', '/c', 'echo "$(calc)" & whoami']);
+  // Export line uses single-quoted PowerShell literal, NEVER \" double-quote wrapping
+  assert.equal(cmdPrep.exportLine.includes('\\"'), false);
+  assert.equal(cmdPrep.exportLine.includes("'echo \"$(calc)\" & whoami'"), true);
+});
+
+test('V4 & V14: buildLinuxSpicetifyPermCmd uses single quotes for $1, strips o-w, and scopes to Apps', () => {
+  const cmd = buildLinuxSpicetifyPermCmd('domy');
+  assert.equal(cmd.includes('chmod a+w'), false);
+  assert.equal(cmd.includes('o+w'), false);
+  assert.equal(cmd.includes('chmod -R o-w /opt/spotify'), true);
+  assert.equal(cmd.includes("pkexec bash -c '"), true);
+  assert.equal(cmd.includes("'domy'"), true);
+  assert.equal(cmd.includes('/opt/spotify/Apps'), true);
+});
+
+test('V5: verifyDownloadHash & buildDownloadConfirmDetail behave fail-closed', () => {
+  const h = 'a'.repeat(64);
+  const bad = 'f'.repeat(64);
+  assert.equal(verifyDownloadHash(h, h).verified, true);
+  assert.equal(verifyDownloadHash(h, bad).ok, false);
+  const unv = verifyDownloadHash(h, null);
+  assert.equal(unv.ok, true);
+  assert.equal(unv.verified, false);
+
+  const detail = buildDownloadConfirmDetail(
+    { sideEffects: ['Modifies ExecutionPolicy'] },
+    { finalUrl: 'https://get.scoop.sh', filePath: '/tmp/x.ps1', size: 100, sha256: h },
+    '# preview line'
+  );
+  assert.equal(detail.includes('TRANSITIVE DOWNLOAD WARNING'), true);
+  assert.equal(detail.includes('Modifies ExecutionPolicy'), true);
+  assert.equal(detail.includes('# preview line'), true);
+});
+
+test('V6: parseAndValidateImportJson enforces schema, source allowlist & size/count limits', () => {
+  const validWin = JSON.stringify({
+    Sources: [{ SourceDetails: { Name: 'winget' }, Packages: [{ PackageIdentifier: 'Valve.Steam' }] }]
+  });
+  const okRes = parseAndValidateImportJson(validWin, 'win32', { isValidWingetId });
+  assert.equal(okRes.ok, true);
+  assert.deepEqual(okRes.packages, ['Valve.Steam']);
+  assert.deepEqual(okRes.unknownSources, []);
+
+  const customSrc = JSON.stringify({
+    Sources: [{ SourceDetails: { Name: 'evil-repo' }, Packages: [{ PackageIdentifier: 'Valve.Steam' }] }]
+  });
+  const warnRes = parseAndValidateImportJson(customSrc, 'win32', { isValidWingetId });
+  assert.equal(warnRes.ok, true);
+  assert.deepEqual(warnRes.unknownSources, ['evil-repo']);
+
+  assert.equal(parseAndValidateImportJson('{bad json', 'win32', { isValidWingetId }).ok, false);
+  assert.equal(parseAndValidateImportJson(JSON.stringify({ Sources: [{ Packages: [{ PackageIdentifier: 'bad;cmd' }] }] }), 'win32', { isValidWingetId }).ok, false);
+});
+
+test('V7: canPersistTokenSafely blocks Linux basic_text backend', () => {
+  const basicLinux = { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => 'basic_text' };
+  const kwalletLinux = { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => 'kwallet6' };
+  const unavail = { isEncryptionAvailable: () => false };
+  assert.equal(canPersistTokenSafely(basicLinux, 'linux').ok, false);
+  assert.equal(canPersistTokenSafely(kwalletLinux, 'linux').ok, true);
+  assert.equal(canPersistTokenSafely(unavail, 'win32').ok, false);
+  assert.equal(canPersistTokenSafely(basicLinux, 'win32').ok, true);
+});
+
+test('V8: isSensitiveSystemBinary blocks shells & script interpreters', () => {
+  assert.equal(isSensitiveSystemBinary('C:\\Windows\\System32\\cmd.exe'), true);
+  assert.equal(isSensitiveSystemBinary('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'), true);
+  assert.equal(isSensitiveSystemBinary('/bin/bash'), true);
+  assert.equal(isSensitiveSystemBinary('/usr/bin/python3.12'), true);
+  assert.equal(isSensitiveSystemBinary('C:\\Games\\RocketLeague\\RocketLeague.exe'), false);
+});
+
+test('V10: verifyReleaseAssetsDir fails closed on missing or invalid assets (mocked fs)', () => {
+  const validHex = 'c'.repeat(64);
+  const files = {
+    'Velt-Setup.exe': 'bin',
+    'Velt-Setup.exe.sha256': `${validHex}  Velt-Setup.exe\n`,
+    'Velt-Linux.AppImage': 'bin',
+    'Velt-Linux.AppImage.sha256': `${validHex}  Velt-Linux.AppImage\n`,
+    'Velt-CachyOS.pacman': 'bin',
+    'Velt-CachyOS.pacman.sha256': `${validHex}  Velt-CachyOS.pacman\n`
+  };
+  const makeMockFs = (map) => ({
+    existsSync: (p) => Object.prototype.hasOwnProperty.call(map, require('path').basename(p)),
+    statSync: (p) => ({ isFile: () => true, size: map[require('path').basename(p)].length }),
+    readFileSync: (p) => map[require('path').basename(p)]
+  });
+  assert.equal(verifyReleaseAssetsDir('/rel', makeMockFs(files)).ok, true);
+
+  const missing = { ...files };
+  delete missing['Velt-CachyOS.pacman.sha256'];
+  assert.equal(verifyReleaseAssetsDir('/rel', makeMockFs(missing)).ok, false);
+
+  const badHash = { ...files, 'Velt-Setup.exe.sha256': `${validHex}\n` }; // bare hash without filename (V17)
+  assert.equal(verifyReleaseAssetsDir('/rel', makeMockFs(badHash)).ok, false);
+});
+
+test('V11 & V29: platform preview, Bidi stripping & reserved author filtering', () => {
+  assert.equal(stripDangerousUnicode('Safe\u202Eevil\u200B'), 'Safeevil');
+  assert.equal(sanitizeCommunityAuthor('Velt Official', 'user').includes('unverified'), true);
+  const lxPrev = formatPlatformTemplatePreview({
+    name: 'Test',
+    source: 'community',
+    author: 'bob',
+    bloatware: ['bing'],
+    tweaks: { devmode: true }
+  }, 'linux');
+  assert.equal(lxPrev.includes('pacman -Rns'), true);
+  assert.equal(lxPrev.includes('base-devel'), true);
+});
+
+test('V15: runOAuthPollStep stops if flow canceled while fetch is in flight', async () => {
+  let active = true;
+  const mockFetch = async () => {
+    active = false; // User clicked cancel while HTTP request was in flight
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, ready: true, access_token: 'tok', user: { login: 'alice' } })
+    };
+  };
+  const res = await runOAuthPollStep({
+    workerBase: 'https://auth.velt.hu',
+    state: 'app_1234567890abcdef',
+    deadline: Date.now() + 60000,
+    isStillActive: () => active,
+    fetchFn: mockFetch
+  });
+  assert.equal(res.status, 'canceled');
+});
+
+test('V17: parseHash rejects bare hashes when expectedFileName is supplied', () => {
+  const validHex = 'd'.repeat(64);
+  assert.equal(parseHash(validHex, 'Velt-Setup.exe'), null);
+  assert.equal(parseHash(`${validHex}  Velt-Setup.exe`, 'Velt-Setup.exe'), validHex);
+});
+
+test('V20 & V21: batch result aggregation & legacy unsafe scheduled task detection', () => {
+  const mix = summarizeBatchResults([{ id: 'A', code: 0 }, { id: 'B', code: 1 }]);
+  assert.equal(mix.ok, false);
+  assert.equal(mix.partial, true);
+  assert.equal(isLegacyUnsafeScheduleTask('Remove-Item -Path $env:TEMP\\* -Recurse -Force', 'win32'), true);
+  assert.equal(isLegacyUnsafeScheduleTask('powershell.exe -File weekly-temp-clean.ps1', 'win32'), false);
+  assert.equal(isLegacyUnsafeScheduleTask('ExecStart=/bin/sh -c "rm -rf %h/.cache/thumbnails/*"', 'linux'), true);
+});
+
+test('V24: loadJsonSafe quarantines corrupt JSON & recovers from .bak (mocked fs)', () => {
+  const store = {
+    '/cfg/settings.json': '{truncated',
+    '/cfg/settings.json.bak': JSON.stringify({ minimizeToTray: true })
+  };
+  const mockFs = {
+    existsSync: (p) => Object.prototype.hasOwnProperty.call(store, p),
+    readFileSync: (p) => store[p],
+    renameSync: (a, b) => { store[b] = store[a]; delete store[a]; },
+    chmodSync: () => {}
+  };
+  const res = loadJsonSafe('/cfg/settings.json', { minimizeToTray: false }, {}, mockFs);
+  assert.equal(res.ok, true);
+  assert.equal(res.recovered, true);
+  assert.equal(res.data.minimizeToTray, true);
+  assert.equal(Boolean(res.quarantinedPath), true);
+  assert.equal(Object.prototype.hasOwnProperty.call(store, res.quarantinedPath), true);
+});
+
+test('V25: maskSensitiveLogText redacts tokens & fetchWithLimits enforces byte cap', async () => {
+  const masked = maskSensitiveLogText('Authorization: Bearer secret123\nghp_123456789012345678901234567890\n[meta] PS> echo secret');
+  assert.equal(masked.includes('secret123'), false);
+  assert.equal(masked.includes('ghp_'), false);
+  assert.equal(masked.includes('[COMMAND REDACTED FOR DIAGNOSTICS]'), true);
+
+  const bigFetch = async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => '999999' },
+    text: async () => 'x'.repeat(1000)
+  });
+  await assert.rejects(() => fetchWithLimits('https://example.com', {}, { maxBytes: 100 }, bigFetch));
+});
+
+
+test('Anti-downgrade: verifyInstallerBinaryVersion blocks stale/downgraded Windows installer binaries', () => {
+  // Stale 2.6.0 installer attached to a v2.6.7 release -> BLOCKED
+  const stale = verifyInstallerBinaryVersion('2.6.0.0', '2.6.6', '2.6.7', compareVersions);
+  assert.equal(stale.ok, false);
+  assert.equal(stale.binaryVersion, '2.6.0.0');
+
+  // Even if current is 2.5.2, a 2.6.0 binary on a v2.6.7 release -> BLOCKED (tag mismatch)
+  const mismatch = verifyInstallerBinaryVersion('2.6.0', '2.5.2', '2.6.7', compareVersions);
+  assert.equal(mismatch.ok, false);
+
+  // Unreadable / empty PE version -> fail-closed BLOCKED
+  assert.equal(verifyInstallerBinaryVersion('', '2.6.0', '2.6.7', compareVersions).ok, false);
+
+  // Genuine 2.6.7.0 NSIS binary upgrading from 2.6.0 -> ALLOWED
+  const valid = verifyInstallerBinaryVersion('2.6.7.0', '2.6.0', '2.6.7', compareVersions);
+  assert.equal(valid.ok, true);
+  assert.equal(valid.binaryVersion, '2.6.7.0');
 });

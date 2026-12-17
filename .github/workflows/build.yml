@@ -2,57 +2,121 @@ name: Build & Release Velt (Windows + CachyOS/Linux)
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
     paths-ignore:
       - 'README.md'
       - 'docs/**'
   workflow_dispatch:
 
+# V9: Least-privilege top-level default; write permission granted ONLY to publish-release
 permissions:
-  contents: write
+  contents: read
 
+# V26: Serialize release workflow globally per repository to avoid duplicate tag races
 concurrency:
-  group: velt-release-${{ github.ref }}
+  group: velt-release-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
   check-release:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     outputs:
       tag: ${{ steps.ver.outputs.tag }}
       exists: ${{ steps.ver.outputs.exists }}
+      can_publish: ${{ steps.ver.outputs.can_publish }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-
-      - name: Read app version & check existing release
-        id: ver
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          v=$(node -p "require('./package.json').version.trim()")
-          tag="v$v"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::Release $tag already exists. Bump version in package.json to publish a new release."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install dependencies
-        run: npm install
+      - name: Validate SemVer, check downgrade & existing release (fail-closed)
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          v=$(node -p "require('./package.json').version.trim()")
+          lock_v=$(node -p "require('./package-lock.json').version.trim()")
+          if [ "$v" != "$lock_v" ]; then
+            echo "::error::Version mismatch: package.json ($v) != package-lock.json ($lock_v)"
+            exit 1
+          fi
+          if ! echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Invalid release SemVer (stable X.Y.Z required): $v"
+            exit 1
+          fi
+          tag="v$v"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          # Fail-closed check: distinguish 404 (not found) from API/auth errors (V26)
+          set +e
+          gh_out=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" 2>&1)
+          gh_code=$?
+          set -e
+          if [ "$gh_code" -eq 0 ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "can_publish=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release $tag already exists. Skipping build & publish."
+            exit 0
+          elif echo "$gh_out" | grep -q "404"; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::GitHub API error while checking release $tag: $gh_out"
+            exit 1
+          fi
+
+          # Downgrade protection against latest published release (V26)
+          set +e
+          latest_tag=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name' 2>/dev/null)
+          latest_code=$?
+          set -e
+          if [ "$latest_code" -eq 0 ] && [ -n "$latest_tag" ]; then
+            node -e "
+              const { compareVersions } = require('./lib/core-utils');
+              const cmp = compareVersions(process.argv[1], process.argv[2]);
+              if (cmp <= 0) {
+                console.error('Refusing downgrade or equal version:', process.argv[1], '<=', process.argv[2]);
+                process.exit(1);
+              }
+            " "$v" "$latest_tag"
+          fi
+
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            echo "can_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "can_publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Non-main ref (${GITHUB_REF}): build & test will run, but release publishing is blocked."
+          fi
+
+  build-windows:
+    needs: [check-release]
+    if: needs.check-release.outputs.exists != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies (reproducible npm ci)
+        run: npm ci
 
       - name: Run unit tests
         run: npm test
@@ -65,29 +129,41 @@ jobs:
       - name: Build Windows Installer (Velt-Setup.exe)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
 
-      - name: Generate Windows SHA256
+      - name: Verify built Velt-Setup.exe embedded version matches package.json
         shell: pwsh
         run: |
-          $hash = (Get-FileHash -Path "dist/Velt-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  Velt-Setup.exe" | Set-Content -Path "dist/Velt-Setup.exe.sha256" -NoNewline -Encoding ascii
-          Get-Content "dist/Velt-Setup.exe.sha256"
+          $expected = (node -p "require('./package.json').version.trim()").Trim()
+          $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path "dist/Velt-Setup.exe").Path)
+          $actual = if ($vi.ProductVersion) { $vi.ProductVersion.Trim() } else { $vi.FileVersion.Trim() }
+          Write-Host "Built Velt-Setup.exe version: $actual (expected: $expected)"
+          node -e "const { compareVersions } = require('./lib/core-utils'); if (compareVersions(process.argv[1], process.argv[2]) !== 0) { console.error('Built installer version mismatch!', process.argv[1], '!=', process.argv[2]); process.exit(1); }" "$actual" "$expected"
+
+      - name: Generate Windows SHA256
+        run: node tools/generate-checksums.js dist
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: velt-windows
+          if-no-files-found: error
           path: |
             dist/Velt-Setup.exe
             dist/Velt-Setup.exe.sha256
 
   build-linux:
+    needs: [check-release]
+    if: needs.check-release.outputs.exists != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -97,8 +173,8 @@ jobs:
       - name: Install pacman packaging dependency (libarchive-tools)
         run: sudo apt-get update && sudo apt-get install -y libarchive-tools
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install dependencies (reproducible npm ci)
+        run: npm ci
 
       - name: Run unit tests
         run: npm test
@@ -109,21 +185,16 @@ jobs:
         run: node -e "const fs=require('fs');const [owner,repo]=process.env.REPO_FULL.split('/');fs.writeFileSync('update-config.json',JSON.stringify({owner,repo}));"
 
       - name: Build CachyOS & Linux Packages (AppImage + pacman)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build:cachyos
 
       - name: Generate Linux SHA256 checksums
-        run: |
-          cd dist
-          sha256sum Velt-Linux.AppImage > Velt-Linux.AppImage.sha256
-          sha256sum Velt-CachyOS.pacman > Velt-CachyOS.pacman.sha256
-          cat Velt-Linux.AppImage.sha256 Velt-CachyOS.pacman.sha256
+        run: node tools/generate-checksums.js dist
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
           name: velt-linux
+          if-no-files-found: error
           path: |
             dist/Velt-Linux.AppImage
             dist/Velt-Linux.AppImage.sha256
@@ -132,11 +203,21 @@ jobs:
 
   publish-release:
     needs: [check-release, build-windows, build-linux]
-    if: needs.check-release.outputs.exists != 'true'
+    if: needs.check-release.outputs.exists != 'true' && needs.check-release.outputs.can_publish == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -144,19 +225,22 @@ jobs:
           path: release-files
           merge-multiple: true
 
-      - name: List release assets
-        run: ls -la release-files
+      - name: Verify all 6 release assets & checksums before publishing (V10)
+        run: |
+          ls -la release-files
+          node tools/verify-release-assets.js release-files
+          test -s RELEASE_NOTES.md
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ needs.check-release.outputs.tag }}
           name: Velt ${{ needs.check-release.outputs.tag }}
           body_path: RELEASE_NOTES.md
-          generate_release_notes: true
+          generate_release_notes: false
+          fail_on_unmatched_files: true
           make_latest: true
           files: |
             release-files/Velt-Setup.exe

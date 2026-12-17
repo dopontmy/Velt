@@ -82,6 +82,17 @@
     return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
   }
 
+  const MAX_CONSOLE_LINES = 400;
+  let consoleScrollPending = false;
+
+  function debounce(fn, waitMs = 180) {
+    let timer = null;
+    return (...args) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { timer = null; fn(...args); }, waitMs);
+    };
+  }
+
   function appendLog(text, stream = 'stdout') {
     const ts = new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const row = document.createElement('div');
@@ -95,8 +106,22 @@
     row.appendChild(tSpan);
     row.appendChild(mSpan);
     consoleBody.appendChild(row);
-    consoleBody.scrollTop = consoleBody.scrollHeight;
+    while (consoleBody.childNodes.length > MAX_CONSOLE_LINES) {
+      consoleBody.removeChild(consoleBody.firstChild);
+    }
+    if (!consoleScrollPending) {
+      consoleScrollPending = true;
+      requestAnimationFrame(() => {
+        consoleScrollPending = false;
+        consoleBody.scrollTop = consoleBody.scrollHeight;
+      });
+    }
   }
+
+  window.addEventListener('unhandledrejection', (ev) => {
+    const msg = (ev && ev.reason && ev.reason.message) || String((ev && ev.reason) || 'Unexpected async error');
+    appendLog(`[UI Error] ${msg}`, 'stderr');
+  });
 
   /* ================= THEME, ACCENT & LANGUAGE ================= */
   const VALID_THEMES = ['dark', 'oled', 'midnight', 'nord', 'dracula', 'carbon', 'light'];
@@ -661,7 +686,7 @@
     $('ninite-sel-count').textContent = `${selectedAppIds.size} ${t('ninite_selected')}`;
     $('btn-ninite-install').disabled = selectedAppIds.size === 0;
   }
-  $('app-search').addEventListener('input', renderAppLibrary);
+  $('app-search').addEventListener('input', debounce(renderAppLibrary, 180));
   $('btn-ninite-clear').addEventListener('click', () => { selectedAppIds.clear(); renderAppLibrary(); });
   $('btn-ninite-install').addEventListener('click', () => window.velt.wingetBatch(Array.from(selectedAppIds)));
 
@@ -687,15 +712,13 @@
     const res = await window.velt.games.pickExe();
     if (res && res.ok) { $('gm-exe').value = res.exePath; if (!$('gm-name').value.trim()) $('gm-name').value = res.suggestedName; }
   });
+  let pendingModFolderAction = false;
   $('gm-browse-mod').addEventListener('click', async () => {
-    if (editingGame && editingGame.id) {
-      const res = await window.velt.games.setModFolder(editingGame.id);
-      if (res && res.ok) $('gm-mod').value = res.folderPath || '';
-      else if (res && res.error) appendLog(res.error, 'stderr');
-      return;
-    }
     const res = await window.velt.games.pickFolder();
-    if (res && res.ok) $('gm-mod').value = res.folderPath;
+    if (res && res.ok) {
+      $('gm-mod').value = res.folderPath;
+      pendingModFolderAction = true;
+    }
   });
 
   $('gm-save').addEventListener('click', async () => {
@@ -723,7 +746,13 @@
     if (targetId) {
       const mRes = await window.velt.games.updateMeta(targetId, metaPatch);
       if (mRes && !mRes.ok && mRes.error) appendLog(mRes.error, 'stderr');
+      if (pendingModFolderAction && $('gm-mod').value.trim()) {
+        // Re-confirm folder via main-process directory picker only when explicitly requested
+        const modRes = await window.velt.games.setModFolder(targetId);
+        if (modRes && !modRes.ok && !modRes.canceled && modRes.error) appendLog(modRes.error, 'stderr');
+      }
     }
+    pendingModFolderAction = false;
     $('game-modal').classList.remove('active');
     await scanGamesLibrary();
   });
@@ -860,7 +889,7 @@
   }
 
   $('btn-games-rescan').addEventListener('click', scanGamesLibrary);
-  $('game-search').addEventListener('input', renderGamesGrid);
+  $('game-search').addEventListener('input', debounce(renderGamesGrid, 180));
   document.querySelectorAll('#game-filters .game-filter-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeGameFilter = btn.dataset.filter;
@@ -884,9 +913,122 @@
       $('prefetch-files').textContent = res.accessDenied ? '--' : String(res.files);
     }
   }
+  let schedConfigLoaded = false;
+
+  function syncSchedPresetButtons() {
+    const val = parseInt($('sched-interval-val') ? $('sched-interval-val').value : '7', 10);
+    const unit = $('sched-interval-unit') ? $('sched-interval-unit').value : 'days';
+    document.querySelectorAll('#sched-presets [data-sched-val]').forEach((btn) => {
+      const match = Number(btn.dataset.schedVal) === val && btn.dataset.schedUnit === unit;
+      btn.classList.toggle('active', match);
+    });
+  }
+
+  function validateSchedUi(clampOnBlur = false) {
+    const valEl = $('sched-interval-val');
+    const unitEl = $('sched-interval-unit');
+    const errEl = $('sched-err-msg');
+    const enableBtn = $('btn-sched-enable');
+    if (!valEl || !unitEl) return { ok: true, value: 7, unit: 'days', includeRecycleBin: false };
+
+    const unit = unitEl.value === 'hours' ? 'hours' : 'days';
+    valEl.min = unit === 'hours' ? '4' : '1';
+    valEl.max = unit === 'hours' ? '23' : '90';
+
+    const rawStr = String(valEl.value || '').trim();
+    const isInt = /^\d+$/.test(rawStr);
+    let num = isInt ? parseInt(rawStr, 10) : NaN;
+
+    if (clampOnBlur) {
+      if (!Number.isFinite(num) || (unit === 'hours' && num < 4)) {
+        num = unit === 'hours' ? 4 : 1;
+        valEl.value = String(num);
+      } else if (unit === 'hours' && num > 23) {
+        num = 23;
+        valEl.value = '23';
+      } else if (unit === 'days' && num < 1) {
+        num = 1;
+        valEl.value = '1';
+      } else if (unit === 'days' && num > 90) {
+        num = 90;
+        valEl.value = '90';
+      }
+    }
+
+    let errText = '';
+    if (!Number.isFinite(num)) {
+      errText = t('sched_err_min4');
+    } else if (unit === 'hours' && num < 4) {
+      errText = t('sched_err_min4');
+    } else if (unit === 'hours' && num > 23) {
+      errText = t('sched_err_max23h');
+    } else if (unit === 'days' && (num < 1 || num > 90)) {
+      errText = t('sched_err_days_range');
+    }
+
+    if (errEl) {
+      errEl.textContent = errText;
+      errEl.classList.toggle('hidden', !errText);
+    }
+    if (enableBtn) enableBtn.disabled = Boolean(errText);
+    syncSchedPresetButtons();
+
+    if (errText) return { ok: false, error: errText };
+    return {
+      ok: true,
+      value: num,
+      unit,
+      includeRecycleBin: Boolean($('cb-sched-recycle') && $('cb-sched-recycle').checked)
+    };
+  }
+
+  function formatSchedChip(cfg) {
+    if (!cfg) return '';
+    if (cfg.unit === 'hours') {
+      return currentLang === 'hu' ? `(${cfg.value} óránként)` : `(Every ${cfg.value}h)`;
+    }
+    return currentLang === 'hu' ? `(${cfg.value} naponta)` : `(Every ${cfg.value}d)`;
+  }
+
   async function refreshSchedStatus() {
     const res = await window.velt.schedStatus();
-    $('sched-status-chip').textContent = res && res.enabled ? 'Task: Active ✓' : 'Task: Off';
+    if (res && res.config && !schedConfigLoaded) {
+      schedConfigLoaded = true;
+      if ($('sched-interval-unit')) $('sched-interval-unit').value = res.config.unit === 'hours' ? 'hours' : 'days';
+      if ($('sched-interval-val')) $('sched-interval-val').value = String(res.config.value || 7);
+      if ($('cb-sched-recycle')) $('cb-sched-recycle').checked = Boolean(res.config.includeRecycleBin);
+      validateSchedUi(true);
+    }
+    const chip = $('sched-status-chip');
+    if (chip) {
+      const suffix = res && res.config ? ' ' + formatSchedChip(res.config) : '';
+      chip.textContent = res && res.enabled ? `Task: Active ✓${suffix}` : 'Task: Off';
+    }
+  }
+
+  document.querySelectorAll('#sched-presets [data-sched-val]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if ($('sched-interval-unit')) $('sched-interval-unit').value = btn.dataset.schedUnit;
+      if ($('sched-interval-val')) $('sched-interval-val').value = btn.dataset.schedVal;
+      validateSchedUi(true);
+    });
+  });
+
+  if ($('sched-interval-unit')) {
+    $('sched-interval-unit').addEventListener('change', () => {
+      const unit = $('sched-interval-unit').value;
+      const cur = parseInt($('sched-interval-val').value, 10);
+      if (unit === 'hours' && (!Number.isFinite(cur) || cur < 4 || cur > 23)) {
+        $('sched-interval-val').value = cur < 4 ? '4' : '12';
+      } else if (unit === 'days' && (!Number.isFinite(cur) || cur < 1 || cur > 90)) {
+        $('sched-interval-val').value = '1';
+      }
+      validateSchedUi(true);
+    });
+  }
+  if ($('sched-interval-val')) {
+    $('sched-interval-val').addEventListener('input', () => validateSchedUi(false));
+    $('sched-interval-val').addEventListener('change', () => validateSchedUi(true));
   }
 
   $('btn-temp-rescan').addEventListener('click', () => { refreshTempStats(); refreshPrefetchStats(); refreshSchedStatus(); });
@@ -894,8 +1036,28 @@
   $('btn-open-prefetch').addEventListener('click', () => window.velt.openPrefetchFolder());
   $('btn-clean-temp').addEventListener('click', async () => { await window.velt.cleanTemp(); refreshTempStats(); });
   $('btn-clean-prefetch').addEventListener('click', async () => { await window.velt.cleanPrefetch(); refreshPrefetchStats(); });
-  $('btn-sched-enable').addEventListener('click', () => window.velt.schedEnable());
-  $('btn-sched-disable').addEventListener('click', () => window.velt.schedDisable());
+  $('btn-sched-enable').addEventListener('click', async () => {
+    const check = validateSchedUi(false);
+    if (!check.ok) {
+      appendLog(check.error, 'stderr');
+      return;
+    }
+    const res = await window.velt.schedEnable({
+      value: check.value,
+      unit: check.unit,
+      includeRecycleBin: check.includeRecycleBin
+    });
+    if (res && !res.ok && !res.canceled && res.error) {
+      appendLog(res.error, 'stderr');
+    } else if (res && res.ok) {
+      schedConfigLoaded = false;
+      setTimeout(refreshSchedStatus, 800);
+    }
+  });
+  $('btn-sched-disable').addEventListener('click', async () => {
+    await window.velt.schedDisable();
+    setTimeout(refreshSchedStatus, 800);
+  });
 
   $('btn-scan-disk').addEventListener('click', async () => {
     const box = $('disk-results');
@@ -971,6 +1133,7 @@
   let officialTemplates = [];
   let communityLoadedOnce = false;
   let editingTemplateId = null;
+  let clonedOriginMeta = null;
   let cloudEditTarget = null; // { mode: 'edit'|'new_official', id?: string, isOfficial: boolean, originalName?: string, returnTab?: string }
   let selectedTplApps = new Set();
   let customTplAppIds = new Set();
@@ -1221,6 +1384,7 @@
       id: editingTemplateId,
       name: $('tpl-name-input') ? $('tpl-name-input').value.trim() : '',
       description: $('tpl-desc-input') ? $('tpl-desc-input').value.trim() : '',
+      ...(clonedOriginMeta ? { originSource: clonedOriginMeta.source, originAuthor: clonedOriginMeta.author } : {}),
       apps,
       tweaks,
       bloatware,
@@ -1477,6 +1641,14 @@
   function loadTemplateIntoEditor(tpl, titleOverride = null, descOverride = null, cloudTarget = null) {
     cloudEditTarget = cloudTarget;
     editingTemplateId = (cloudTarget || tpl.official || tpl.community) ? null : (tpl.id || null);
+    if (!cloudTarget && (tpl.community || tpl.source === 'community' || tpl.source === 'imported' || tpl.originSource)) {
+      clonedOriginMeta = {
+        source: tpl.originSource || (tpl.source === 'imported' ? 'imported' : 'community'),
+        author: tpl.originAuthor || tpl.author || 'community'
+      };
+    } else if (!tpl.community && tpl.source !== 'imported' && !tpl.originSource) {
+      clonedOriginMeta = null;
+    }
     if ($('tpl-name-input')) $('tpl-name-input').value = titleOverride !== null ? titleOverride : (tpl.name || '');
     if ($('tpl-desc-input')) $('tpl-desc-input').value = descOverride !== null ? descOverride : (tpl.description || '');
 
@@ -1639,7 +1811,11 @@
         ? 'Velt Official'
         : tpl.sourceType === 'community'
           ? `@${tpl.author || 'community'} • velt.hu`
-          : (currentLang === 'hu' ? 'Saját (helyi)' : 'Local Saved');
+          : tpl.source === 'imported'
+            ? (currentLang === 'hu' ? 'Importált JSON' : 'Imported JSON')
+            : tpl.originSource
+              ? (currentLang === 'hu' ? `Klónozott (@${tpl.originAuthor || tpl.originSource})` : `Cloned (@${tpl.originAuthor || tpl.originSource})`)
+              : (currentLang === 'hu' ? 'Saját (helyi)' : 'Local Saved');
 
       const badges = [];
       if (c.appsN) badges.push(`<span class="tpl-stat-pill apps">${c.appsN} app</span>`);
@@ -1928,7 +2104,7 @@
       renderAdminList();
     });
   }
-  if ($('adm-search')) $('adm-search').addEventListener('input', renderAdminList);
+  if ($('adm-search')) $('adm-search').addEventListener('input', debounce(renderAdminList, 180));
   if ($('btn-adm-refresh')) $('btn-adm-refresh').addEventListener('click', refreshAdminView);
   if ($('btn-adm-new-official')) {
     $('btn-adm-new-official').addEventListener('click', () => {
@@ -1968,7 +2144,7 @@
   if ($('tpl-mode-builder')) $('tpl-mode-builder').addEventListener('click', () => switchTplMode('builder'));
   if ($('btn-tpl-open-web')) $('btn-tpl-open-web').addEventListener('click', () => window.velt.openExternal(appLinks.templatesWeb));
   if ($('btn-tpl-refresh-comm')) $('btn-tpl-refresh-comm').addEventListener('click', refreshCommunityTemplates);
-  if ($('tpl-feed-search')) $('tpl-feed-search').addEventListener('input', renderTemplatesFeed);
+  if ($('tpl-feed-search')) $('tpl-feed-search').addEventListener('input', debounce(renderTemplatesFeed, 180));
 
   document.querySelectorAll('#tpl-feed-filters [data-tpl-flt]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2003,7 +2179,7 @@
     });
   });
 
-  if ($('tpl-app-search')) $('tpl-app-search').addEventListener('input', renderTemplateAppPicker);
+  if ($('tpl-app-search')) $('tpl-app-search').addEventListener('input', debounce(renderTemplateAppPicker, 180));
 
   if ($('btn-tpl-add-winget')) {
     $('btn-tpl-add-winget').addEventListener('click', () => {
@@ -2237,15 +2413,28 @@
     return items;
   }
 
+  let cmdSelectedIdx = 0;
+  let cmdCurrentMatches = [];
+
+  function updateCmdSelection() {
+    const btns = $('cmd-list').querySelectorAll('.cmd-item');
+    btns.forEach((b, idx) => {
+      const active = idx === cmdSelectedIdx;
+      b.classList.toggle('selected', active);
+      if (active) b.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   function renderCmdPalette() {
     const q = ($('cmd-input').value || '').trim().toLowerCase();
     const list = $('cmd-list');
     list.innerHTML = '';
-    const matches = buildCommandItems().filter((it) => !q || it.label.toLowerCase().includes(q)).slice(0, 15);
-    matches.forEach((m) => {
+    cmdCurrentMatches = buildCommandItems().filter((it) => !q || it.label.toLowerCase().includes(q)).slice(0, 15);
+    cmdSelectedIdx = 0;
+    cmdCurrentMatches.forEach((m, idx) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'cmd-item';
+      b.className = 'cmd-item' + (idx === 0 ? ' selected' : '');
       b.textContent = m.label;
       b.addEventListener('click', () => {
         $('cmd-modal').classList.remove('active');
@@ -2264,6 +2453,25 @@
 
   $('btn-open-cmd').addEventListener('click', openCmdPalette);
   $('cmd-input').addEventListener('input', renderCmdPalette);
+  $('cmd-input').addEventListener('keydown', (e) => {
+    if (!cmdCurrentMatches.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      cmdSelectedIdx = (cmdSelectedIdx + 1) % cmdCurrentMatches.length;
+      updateCmdSelection();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      cmdSelectedIdx = (cmdSelectedIdx - 1 + cmdCurrentMatches.length) % cmdCurrentMatches.length;
+      updateCmdSelection();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = cmdCurrentMatches[cmdSelectedIdx];
+      if (chosen) {
+        $('cmd-modal').classList.remove('active');
+        chosen.run();
+      }
+    }
+  });
   $('cmd-modal').addEventListener('click', (e) => { if (e.target === $('cmd-modal')) $('cmd-modal').classList.remove('active'); });
 
   window.addEventListener('keydown', (e) => {
@@ -2327,16 +2535,43 @@
     }
   });
 
+  let appVersionLabel = 'v--';
+  let isCheckingAppVer = false;
+  let appVerResetTimer = null;
+
   $('app-ver').addEventListener('click', async () => {
-    const prev = $('app-ver').textContent;
-    $('app-ver').textContent = t('upd_checking');
-    const res = await window.velt.updater.checkUpdate();
-    if (res && res.ok && !res.updateAvailable) {
-      $('app-ver').textContent = t('upd_latest');
-      setTimeout(() => { $('app-ver').textContent = prev; }, 2000);
-    } else {
-      $('app-ver').textContent = prev;
-      if (res && res.error) appendLog(res.error, 'stderr');
+    if (isCheckingAppVer) return;
+    isCheckingAppVer = true;
+    if (appVerResetTimer) {
+      clearTimeout(appVerResetTimer);
+      appVerResetTimer = null;
+    }
+
+    const verBtn = $('app-ver');
+    verBtn.disabled = true;
+    verBtn.textContent = t('upd_checking');
+
+    try {
+      const res = await window.velt.updater.checkUpdate();
+      if (res && res.currentVersion) {
+        appVersionLabel = 'v' + res.currentVersion;
+      }
+      if (res && res.ok && !res.updateAvailable) {
+        verBtn.textContent = t('upd_latest');
+        appVerResetTimer = setTimeout(() => {
+          appVerResetTimer = null;
+          verBtn.textContent = appVersionLabel;
+        }, 2000);
+      } else {
+        verBtn.textContent = appVersionLabel;
+        if (res && res.error) appendLog(res.error, 'stderr');
+      }
+    } catch (err) {
+      verBtn.textContent = appVersionLabel;
+      appendLog((err && err.message) || 'Update check failed.', 'stderr');
+    } finally {
+      isCheckingAppVer = false;
+      verBtn.disabled = false;
     }
   });
 
@@ -2345,12 +2580,16 @@
     applyTheme(localStorage.getItem('velt_theme') || 'dark');
     applyAccent(localStorage.getItem('velt_accent') || 'emerald', localStorage.getItem('velt_accent_custom'));
 
-    const [locales, meta, settings, initialAuth] = await Promise.all([
+    const [locR, metaR, setR, authR] = await Promise.allSettled([
       window.velt.getLocales(),
       window.velt.getMeta(),
       window.velt.getSettings(),
       window.velt.auth.get()
     ]);
+    const locales = locR.status === 'fulfilled' ? locR.value : null;
+    const meta = metaR.status === 'fulfilled' ? metaR.value : null;
+    const settings = setR.status === 'fulfilled' ? setR.value : null;
+    const initialAuth = authR.status === 'fulfilled' ? authR.value : null;
     if (initialAuth) authState = initialAuth;
 
     if (locales) LOCALES = locales;
@@ -2358,8 +2597,9 @@
       isLinuxPlatform = Boolean(meta.isLinux);
       distroName = meta.distroName || (isLinuxPlatform ? 'Linux' : 'Windows');
       if (meta.version) {
-        $('app-ver').textContent = 'v' + meta.version;
-        if ($('set-app-ver')) $('set-app-ver').textContent = 'v' + meta.version;
+        appVersionLabel = 'v' + meta.version;
+        $('app-ver').textContent = appVersionLabel;
+        if ($('set-app-ver')) $('set-app-ver').textContent = appVersionLabel;
       }
       if (meta.links) appLinks = { ...appLinks, ...meta.links };
       if (Array.isArray(meta.apps)) curatedApps = meta.apps;

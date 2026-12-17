@@ -74,7 +74,7 @@ contextBridge.exposeInMainWorld('velt', {
   openPrefetchFolder: () => ipcRenderer.invoke('open-prefetch-folder'),
   analyzeDisk: () => ipcRenderer.invoke('disk-analyze'),
   schedStatus: () => ipcRenderer.invoke('sched-status'),
-  schedEnable: () => ipcRenderer.invoke('sched-enable'),
+  schedEnable: (config) => ipcRenderer.invoke('sched-enable', config),
   schedDisable: () => ipcRenderer.invoke('sched-disable'),
 
   // Network & Hardware

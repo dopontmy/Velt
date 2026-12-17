@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://github.com; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Velt 2.5</title>
+  <title>Velt 2.6.7</title>
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -39,9 +39,9 @@
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
         <span data-i18n="btn_discord_short">Discord</span>
       </button>
-      <button type="button" class="win-btn" id="btn-min" title="Minimize">—</button>
-      <button type="button" class="win-btn" id="btn-max" title="Maximize">□</button>
-      <button type="button" class="win-btn close" id="btn-close" title="Close">✕</button>
+      <button type="button" class="win-btn" id="btn-min" title="Minimize" aria-label="Minimize window">—</button>
+      <button type="button" class="win-btn" id="btn-max" title="Maximize" aria-label="Maximize window">□</button>
+      <button type="button" class="win-btn close" id="btn-close" title="Close" aria-label="Close window">✕</button>
     </div>
   </header>
 
@@ -433,7 +433,7 @@
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title" data-i18n="inst_title">Install Spicetify (Verified PowerShell Download)</div>
+                <div class="panel-title" data-i18n="inst_title">Install Spicetify (Download to Temp + SHA256 Confirmation)</div>
                 <div class="panel-desc" data-i18n="inst_desc">Logs SHA256 hash before running the official installer.</div>
               </div>
               <div class="flex-row">
@@ -729,18 +729,48 @@
             <div class="list-box" id="disk-results"></div>
           </div>
 
-          <!-- SCHEDULED WEEKLY CLEANUP -->
+          <!-- SCHEDULED AUTO-CLEANUP (CUSTOM INTERVAL, MIN 4H) -->
           <div class="panel">
             <div class="panel-row">
               <div>
-                <div class="panel-title" data-i18n="sched_title">Scheduled Weekly Temp Cleanup</div>
-                <div class="panel-desc" data-i18n="sched_desc">Runs weekly via Windows Task Scheduler even when Velt is closed.</div>
+                <div class="panel-title" data-i18n="sched_title">Scheduled Automatic Cleanup</div>
+                <div class="panel-desc" data-i18n="sched_desc">Runs automatically on your custom schedule even when Velt is closed (minimum: 4 hours).</div>
               </div>
               <div class="flex-row">
                 <span class="chip" id="sched-status-chip">--</span>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-sched-enable" data-i18n="btn_sched_enable">Enable Weekly Task</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-sched-enable" data-i18n="btn_sched_enable">Enable / Save Schedule</button>
                 <button type="button" class="btn btn-danger btn-sm" id="btn-sched-disable" data-i18n="btn_sched_disable">Disable Task</button>
               </div>
+            </div>
+
+            <div class="sched-controls">
+              <div class="flex-row">
+                <span class="panel-desc" data-i18n="sched_presets_lbl">Quick presets:</span>
+                <div class="game-filters" id="sched-presets">
+                  <button type="button" class="game-filter-btn" data-sched-val="4" data-sched-unit="hours">4h</button>
+                  <button type="button" class="game-filter-btn" data-sched-val="6" data-sched-unit="hours">6h</button>
+                  <button type="button" class="game-filter-btn" data-sched-val="12" data-sched-unit="hours">12h</button>
+                  <button type="button" class="game-filter-btn" data-sched-val="1" data-sched-unit="days">1d</button>
+                  <button type="button" class="game-filter-btn" data-sched-val="3" data-sched-unit="days">3d</button>
+                  <button type="button" class="game-filter-btn active" data-sched-val="7" data-sched-unit="days">7d</button>
+                </div>
+              </div>
+
+              <div class="flex-row">
+                <label class="panel-desc" for="sched-interval-val" data-i18n="sched_every_lbl">Run every:</label>
+                <input type="number" class="input sched-num-input" id="sched-interval-val" min="1" max="90" step="1" value="7" />
+                <select class="select" id="sched-interval-unit">
+                  <option value="hours" data-i18n="sched_unit_hours">Hours (min 4)</option>
+                  <option value="days" selected data-i18n="sched_unit_days">Days (1–90)</option>
+                </select>
+                <span class="chip" data-i18n="sched_min_badge">Min: 4 hours</span>
+                <label class="tray-toggle">
+                  <input type="checkbox" id="cb-sched-recycle" />
+                  <span data-i18n="sched_include_bin">Also empty Recycle Bin</span>
+                </label>
+              </div>
+
+              <div class="panel-desc log-stderr hidden" id="sched-err-msg"></div>
             </div>
           </div>
 
@@ -1016,7 +1046,7 @@
   </div>
 
   <!-- COMMAND PALETTE (Ctrl+K) -->
-  <div class="modal-overlay" id="cmd-modal">
+  <div class="modal-overlay" id="cmd-modal" role="dialog" aria-modal="true" aria-label="Command Palette">
     <div class="modal-card">
       <input type="text" class="input full-w" id="cmd-input" placeholder="Type a command, tab, app, or game..." />
       <div class="cmd-list" id="cmd-list"></div>
@@ -1024,7 +1054,7 @@
   </div>
 
   <!-- GAME ADD/EDIT & PROFILE MODAL -->
-  <div class="modal-overlay" id="game-modal">
+  <div class="modal-overlay" id="game-modal" role="dialog" aria-modal="true" aria-labelledby="gm-title">
     <div class="modal-card">
       <h2 id="gm-title" data-i18n="gm_add_title">Add Custom Game</h2>
       <div class="flex-col" id="gm-custom-fields">
@@ -1058,7 +1088,7 @@
   </div>
 
   <!-- AUTO-UPDATE MODAL -->
-  <div class="modal-overlay" id="update-overlay">
+  <div class="modal-overlay" id="update-overlay" role="dialog" aria-modal="true" aria-label="Update Available">
     <div class="modal-card upd-modal-card">
       <div class="upd-head">
         <div>

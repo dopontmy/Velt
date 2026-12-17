@@ -1,3 +1,11 @@
 node_modules/
 dist/
 update-config.json
+.env
+.env.*
+*.log
+*.log.*
+*.bak
+*.corrupt.*
+.DS_Store
+Thumbs.db

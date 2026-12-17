@@ -1364,3 +1364,38 @@ body {
   color: var(--green);
   font-weight: 700;
 }
+
+/* SCHEDULED CLEANUP CUSTOM INTERVAL */
+.sched-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 11px 13px;
+}
+.sched-num-input {
+  width: 78px;
+  text-align: center;
+  font-family: Consolas, monospace;
+}
+
+/* ACCESSIBILITY & KEYBOARD NAVIGATION (V30) */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cmd-item.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

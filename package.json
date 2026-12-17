@@ -1,16 +1,27 @@
 {
   "name": "velt",
-  "version": "2.6.0",
+  "version": "2.6.7",
   "description": "Velt 2.6 - Lightweight Windows & CachyOS/Arch Linux Utility, Template Studio & System Toolkit",
+  "homepage": "https://github.com/dopontmy/velt",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dopontmy/velt.git"
+  },
   "author": "Domy",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --check main.js && node --check preload.js && node --check renderer/app.js && node --check admin-helper.js && node --check updater-verify.js && node --check lib/core-utils.js && node --test tests/core.test.js",
+    "test": "node --check main.js && node --check preload.js && node --check renderer/app.js && node --check admin-helper.js && node --check updater-verify.js && node --check lib/core-utils.js && node --check lib/storage-atomic.js && node --check lib/security-helpers.js && node --check tools/generate-checksums.js && node --check tools/verify-release-assets.js && node --test tests/core.test.js",
     "build": "electron-builder --win",
-    "patch": "node tools/patch-velt.js",
     "build:linux": "electron-builder --linux",
-    "build:cachyos": "electron-builder --linux pacman AppImage"
+    "build:cachyos": "electron-builder --linux pacman AppImage",
+    "checksums": "node tools/generate-checksums.js dist",
+    "build:with-checksums": "npm run build && npm run checksums",
+    "build:cachyos:with-checksums": "npm run build:cachyos && npm run checksums"
   },
   "devDependencies": {
     "electron": "^32.2.0",
@@ -31,7 +42,8 @@
       "index.html",
       "update-config.json",
       "assets/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "win": {
       "icon": "assets/icon.ico",
@@ -56,7 +68,7 @@
     "linux": {
       "icon": "assets/icon.png",
       "category": "Utility",
-      "maintainer": "Domy <velt.hu>",
+      "maintainer": "Domy <contact@velt.hu>",
       "vendor": "Velt",
       "synopsis": "Lightweight Windows & CachyOS/Arch Linux Utility",
       "desktop": {

@@ -1,4 +1,4 @@
-## What's New in Velt v2.6.8
+## What's New in Velt v2.7.1
 
 ### Bitdefender Complete Removal (Windows)
 - **New removal action:** Find **Bitdefender — Complete Removal** in the Windows bloatware/removal panel.
@@ -9,7 +9,7 @@
 - **Tamper protection is not bypassed:** If Bitdefender asks for an uninstall password or blocks removal with tamper protection, complete that confirmation in Bitdefender or disable that protection in Bitdefender settings, restart Windows, then run the Velt action again.
 
 ### Version Sync
-- Synchronized `package.json`, `package-lock.json`, `index.html`, `README.md`, `RELEASE_NOTES.md`, and `CHANGELOG.md` to `2.6.8`.
+- Synchronized `package.json`, `package-lock.json`, `index.html`, `README.md`, `RELEASE_NOTES.md`, and `CHANGELOG.md` to `2.7.1`.
 
 ### Downloads
 - **Windows:** `Velt-Setup.exe` (+ `.sha256`)

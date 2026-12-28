@@ -1,4 +1,4 @@
-# Velt v2.6.8 (Windows + CachyOS / Arch Linux)
+# Velt v2.7.1 (Windows + CachyOS / Arch Linux)
 
 A lightweight, modular, open-source Windows 10/11 desktop utility for fresh PC setup, package management, reversible tweaks, game launching, and system/network diagnostics.
 

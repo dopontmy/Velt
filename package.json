@@ -16,9 +16,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node --check main.js && node --check preload.js && node --check renderer/app.js && node --check admin-helper.js && node --check updater-verify.js && node --check lib/core-utils.js && node --check lib/storage-atomic.js && node --check lib/security-helpers.js && node --check lib/bitdefender-removal.js && node --check tools/generate-checksums.js && node --check tools/verify-release-assets.js && node --test tests/core.test.js",
-    "build": "electron-builder --win",
-    "build:linux": "electron-builder --linux",
-    "build:cachyos": "electron-builder --linux pacman AppImage",
+    "build": "electron-builder --win --publish never",
+    "build:linux": "electron-builder --linux --publish never",
+    "build:cachyos": "electron-builder --linux pacman AppImage --publish never",
     "checksums": "node tools/generate-checksums.js dist",
     "build:with-checksums": "npm run build && npm run checksums",
     "build:cachyos:with-checksums": "npm run build:cachyos && npm run checksums"

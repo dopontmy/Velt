@@ -1,4 +1,4 @@
-# Velt v2.6.7 (Windows + CachyOS / Arch Linux)
+# Velt v2.6.8 (Windows + CachyOS / Arch Linux)
 
 A lightweight, modular, open-source Windows 10/11 desktop utility for fresh PC setup, package management, reversible tweaks, game launching, and system/network diagnostics.
 
@@ -21,7 +21,7 @@ A lightweight, modular, open-source Windows 10/11 desktop utility for fresh PC s
 - **Per-Package Upgrades & Exclusions:** Scan outdated apps, exclude specific packages from updates (`ignored-updates.json`), and upgrade only selected items.
 - **Winget Export & Import:** Save and restore your installed app list as JSON across PCs.
 - **Universal App Store Search:** Search and install 10,000+ packages from the official Winget and Microsoft Store catalogs.
-- **Curated App Library:** Multi-select bulk installer and one-click uninstaller for 27 essential apps across Browsers, Gaming, Media, Utilities, and Developer Tools, plus safe removal of common Windows Store bloatware.
+- **Curated App Library:** Multi-select bulk installer and one-click uninstaller for 27 essential apps across Browsers, Gaming, Media, Utilities, and Developer Tools, plus safe removal of common Windows Store bloatware. Includes **Bitdefender complete removal**: official uninstaller first, then leftover services, tasks, drivers, firewall rules, registry keys and folders are cleaned with restore point and log; tamper protection is not bypassed.
 - **Optional Scoop & Chocolatey Support:** Check, install, and manage Scoop or Chocolatey packages right alongside Winget.
 
 ### 3. Reversible Tweaks & Privacy

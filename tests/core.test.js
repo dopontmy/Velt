@@ -47,6 +47,7 @@ const {
   verifyInstallerBinaryVersion
 } = require('../lib/security-helpers');
 const { verifyReleaseAssetsDir } = require('../tools/verify-release-assets');
+const { buildBitdefenderRemovalCommand } = require('../lib/bitdefender-removal');
 
 
 test('compareVersions handles semver & v-prefixes', () => {
@@ -523,4 +524,19 @@ test('Anti-downgrade: verifyInstallerBinaryVersion blocks stale/downgraded Windo
   const valid = verifyInstallerBinaryVersion('2.6.7.0', '2.6.0', '2.6.7', compareVersions);
   assert.equal(valid.ok, true);
   assert.equal(valid.binaryVersion, '2.6.7.0');
+});
+
+
+test('Bitdefender removal runs official uninstaller first and cleans leftovers safely', () => {
+  const cmd = buildBitdefenderRemovalCommand();
+  assert.match(cmd, /Checkpoint-Computer/);
+  assert.match(cmd, /Running official uninstaller/);
+  assert.match(cmd, /does not bypass that protection/);
+  assert.match(cmd, /Get-BitdefenderServices/);
+  assert.match(cmd, /Unregister-ScheduledTask/);
+  assert.match(cmd, /Win32_SystemDriver/);
+  assert.match(cmd, /Remove-NetFirewallRule/);
+  assert.match(cmd, /Get-MpComputerStatus/);
+  assert.match(cmd, /RESTART REQUIRED/);
+  assert.equal(cmd.includes('takeown'), false);
 });

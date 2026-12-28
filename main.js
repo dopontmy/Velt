@@ -35,6 +35,7 @@ const {
   validateCleanupSchedule
 } = require('./lib/core-utils');
 const { saveJsonAtomic, loadJsonSafe } = require('./lib/storage-atomic');
+const { buildBitdefenderRemovalCommand } = require('./lib/bitdefender-removal');
 const {
   stripDangerousUnicode,
   sanitizeCommunityAuthor,
@@ -506,7 +507,8 @@ const WIN_ACTIONS = {
   bloat_solitaire: { command: '$pkgs = @(Get-AppxPackage *MicrosoftSolitaireCollection*); if ($pkgs.Count -eq 0) { Write-Output "Microsoft Solitaire Collection not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Microsoft Solitaire Collection removed."', autoAnswer: null },
   bloat_teams: { command: '$pkgs = @(Get-AppxPackage *MicrosoftTeams*; Get-AppxPackage *MSTeams*); if ($pkgs.Count -eq 0) { Write-Output "Microsoft Teams not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Microsoft Teams removed."', autoAnswer: null },
   bloat_feedback: { command: '$pkgs = @(Get-AppxPackage *WindowsFeedbackHub*; Get-AppxPackage *Getstarted*); if ($pkgs.Count -eq 0) { Write-Output "Feedback Hub & Tips not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Feedback Hub & Tips removed."', autoAnswer: null },
-  bloat_cortana: { command: '$pkgs = @(Get-AppxPackage *Microsoft.549981C3F5F10*; Get-AppxPackage *Microsoft.Copilot*); if ($pkgs.Count -eq 0) { Write-Output "Cortana & Copilot not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Cortana & Copilot removed."', autoAnswer: null }
+  bloat_cortana: { command: '$pkgs = @(Get-AppxPackage *Microsoft.549981C3F5F10*; Get-AppxPackage *Microsoft.Copilot*); if ($pkgs.Count -eq 0) { Write-Output "Cortana & Copilot not installed."; exit 0 }; $pkgs | Remove-AppxPackage -ErrorAction Stop; Write-Output "Cortana & Copilot removed."', autoAnswer: null },
+  remove_bitdefender: { command: buildBitdefenderRemovalCommand(), autoAnswer: null }
 };
 
 // Spicetify requires user write access to /opt/spotify/Apps to inject themes/extensions.
@@ -578,7 +580,8 @@ const LINUX_ACTIONS = {
   bloat_solitaire: { command: 'pkexec journalctl --vacuum-size=100M && echo "Systemd journal trimmed to 100M."', autoAnswer: null },
   bloat_teams: { command: 'find "$HOME/.cache/thumbnails" -mindepth 1 -maxdepth 2 -type f ! -type l -delete && echo "Thumbnail cache cleared."', autoAnswer: null },
   bloat_feedback: { command: 'pkexec bash -c "find /var/lib/systemd/coredump -mindepth 1 -maxdepth 1 -type f ! -type l -delete" && echo "Systemd coredumps cleared."', autoAnswer: null },
-  bloat_cortana: { command: 'if command -v flatpak >/dev/null 2>&1; then flatpak uninstall --unused -y; else echo "Flatpak not installed (skipped)."; fi', autoAnswer: null }
+  bloat_cortana: { command: 'if command -v flatpak >/dev/null 2>&1; then flatpak uninstall --unused -y; else echo "Flatpak not installed (skipped)."; fi', autoAnswer: null },
+  remove_bitdefender: { command: 'echo "Bitdefender removal is available on Windows only." >&2; exit 1', autoAnswer: null }
 };
 
 const ACTIONS = IS_LINUX ? LINUX_ACTIONS : WIN_ACTIONS;
@@ -2993,7 +2996,12 @@ const DESTRUCTIVE_ACTION_CONFIRMATIONS = {
   bloat_solitaire: { title: 'Confirm Removal', message: IS_LINUX ? 'Trim systemd journal to 100 MB?' : 'Remove Microsoft Solitaire?', detail: IS_LINUX ? 'Runs journalctl --vacuum-size=100M.' : 'Uninstalls Microsoft Solitaire Collection.' },
   bloat_teams: { title: 'Confirm Removal', message: IS_LINUX ? 'Clear user thumbnail cache?' : 'Remove Microsoft Teams?', detail: IS_LINUX ? 'Deletes files in ~/.cache/thumbnails.' : 'Uninstalls Microsoft Teams.' },
   bloat_feedback: { title: 'Confirm Removal', message: IS_LINUX ? 'Delete all systemd coredumps?' : 'Remove Feedback Hub & Tips?', detail: IS_LINUX ? 'Deletes files in /var/lib/systemd/coredump.' : 'Uninstalls Feedback Hub & Get Started.' },
-  bloat_cortana: { title: 'Confirm Removal', message: IS_LINUX ? 'Uninstall unused Flatpak runtimes?' : 'Remove Cortana & Copilot?', detail: IS_LINUX ? 'Runs flatpak uninstall --unused -y.' : 'Uninstalls Cortana & Copilot.' }
+  bloat_cortana: { title: 'Confirm Removal', message: IS_LINUX ? 'Uninstall unused Flatpak runtimes?' : 'Remove Cortana & Copilot?', detail: IS_LINUX ? 'Runs flatpak uninstall --unused -y.' : 'Uninstalls Cortana & Copilot.' },
+  remove_bitdefender: {
+    title: 'Confirm Complete Bitdefender Removal',
+    message: IS_LINUX ? 'Bitdefender removal is available on Windows only.' : 'Completely remove Bitdefender from this PC?',
+    detail: IS_LINUX ? 'Run this action in Velt on Windows.' : 'Velt creates a restore point, runs the official Bitdefender uninstaller first, then cleans Bitdefender services, tasks, drivers, firewall rules, registry keys and folders. Tamper protection or an uninstall password is not bypassed. Administrator rights and a Windows restart are required.'
+  }
 };
 
 handleSecureIpc('run-action', async (_, actionId) => {

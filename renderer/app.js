@@ -56,7 +56,8 @@
       bloat_solitaire: t('lx_bloat_btn_3'),
       bloat_teams: t('lx_bloat_btn_4'),
       bloat_feedback: t('lx_bloat_btn_5'),
-      bloat_cortana: t('lx_bloat_btn_6')
+      bloat_cortana: t('lx_bloat_btn_6'),
+      remove_bitdefender: t('lx_bitdefender_btn')
     };
     Object.entries(bloatMap).forEach(([act, label]) => {
       const el = document.querySelector(`[data-action="${act}"] .tile-title`);

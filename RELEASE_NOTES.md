@@ -1,19 +1,15 @@
-## What's New in Velt v2.6.7
+## What's New in Velt v2.6.8
 
-### Critical Updater & Packaging Fixes
-- **Anti-Downgrade Binary Version Verification (`main.js` & `lib/security-helpers.js`):**
-  - Before launching a downloaded Windows update (`Velt-Setup.exe`), Velt now inspects the installer's embedded Windows PE `ProductVersion` / `FileVersion` and refuses to run if the binary is older than the installed version or does not match the GitHub Release tag (prevents stale `2.6.0` installers from overwriting newer releases).
-- **CI Build Verification (`.github/workflows/build.yml`):**
-  - Added an automated post-build check ensuring `dist/Velt-Setup.exe` embeds the exact `package.json` version (`2.6.7`) before generating `.sha256` checksums and uploading artifacts.
-- **Linux Packaging Metadata Fixed (`package.json`):**
-  - Added `"homepage": "https://github.com/dopontmy/velt"`, `"repository"`, `"license": "MIT"`, and valid `"maintainer": "Domy <contact@velt.hu>"` so Linux `.pacman` and `.AppImage` builds succeed cleanly in Docker and GitHub Actions.
-- **Full Version Sync (`2.6.7`):**
-  - Synchronized `package.json`, `package-lock.json`, `index.html`, `README.md`, `RELEASE_NOTES.md`, and `CHANGELOG.md` to `2.6.7`.
+### Bitdefender Complete Removal (Windows)
+- **New removal action:** Find **Bitdefender — Complete Removal** in the Windows bloatware/removal panel.
+- **Official uninstaller first:** Velt detects installed Bitdefender products, services and folders, attempts a system restore point, then runs the official Bitdefender uninstaller before touching leftovers.
+- **Leftover cleanup:** After the official uninstall, Velt cleans remaining Bitdefender services, scheduled tasks, driver services, network bindings, firewall rules, registry/startup entries and exact `Bitdefender` folders under Program Files, ProgramData and user AppData.
+- **Logged and verified:** Every step is logged under `%ProgramData%\Velt`. Windows Defender status is checked afterwards, and Velt asks for a Windows restart when drivers or remnants need a second pass after reboot.
+- **Administrator required:** Restart Velt as Admin before running the removal.
+- **Tamper protection is not bypassed:** If Bitdefender asks for an uninstall password or blocks removal with tamper protection, complete that confirmation in Bitdefender or disable that protection in Bitdefender settings, restart Windows, then run the Velt action again.
 
-### Included Highlights
-- **Official Auth Domain (`https://auth.velt.hu`)** & reliable browser GitHub OAuth sign-in.
-- **Custom Interval Scheduled Cleanup (Min. 4 Hours)** with per-file age check and legacy task migration.
-- **Full Security Hardening (V1–V30 / K1–K12)** & version badge update-check fix.
+### Version Sync
+- Synchronized `package.json`, `package-lock.json`, `index.html`, `README.md`, `RELEASE_NOTES.md`, and `CHANGELOG.md` to `2.6.8`.
 
 ### Downloads
 - **Windows:** `Velt-Setup.exe` (+ `.sha256`)

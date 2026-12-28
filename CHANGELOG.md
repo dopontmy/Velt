@@ -2,6 +2,12 @@
 
 All notable changes to **Velt** are documented in this file.
 
+## [2.6.8] - 2026-12-28
+### Added
+- **Bitdefender Complete Removal (Windows):** New action in the bloatware/removal panel. Velt detects installed Bitdefender products, services and folders, attempts a system restore point, runs the official Bitdefender uninstaller first, then cleans leftover Bitdefender services, scheduled tasks, driver services, network bindings, firewall rules, registry/startup entries and exact `Bitdefender` folders. Every step is logged under `%ProgramData%\Velt`, Windows Defender status is verified afterwards, and a restart is requested when drivers or remnants need a second pass.
+- **Tamper-Protection Guard:** Velt does not bypass Bitdefender tamper protection or an uninstall password. If the official uninstaller cannot finish, Velt stops and tells the user to disable that protection in Bitdefender, restart Windows, and run the action again.
+- **Version Sync (`2.6.8`):** Synchronized `package.json`, `package-lock.json`, `index.html`, `README.md`, `RELEASE_NOTES.md`, and `CHANGELOG.md` to `2.6.8`.
+
 ## [2.6.7] - 2026-12-17
 ### Fixed
 - **Anti-Downgrade PE Version Check (`main.js`, `lib/security-helpers.js`):** Added fail-closed embedded PE `ProductVersion` / `FileVersion` verification before launching `Velt-Setup.exe`, blocking stale or downgraded installers (e.g. a `2.6.0` binary attached to a newer release tag).

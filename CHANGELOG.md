@@ -50,3 +50,5 @@ All notable changes to **Velt** are documented in this file.
 ### Fixed
 - Fixed startup `SyntaxError` in `main.js` Linux autostart writer.
 - Added Linux `ozone-platform-hint=auto` and CI `node --check` guard in `npm test`.
+
+<!-- CI rerun for v2.7.1 release build -->
